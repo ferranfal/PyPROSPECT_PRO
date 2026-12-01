@@ -1,0 +1,34 @@
+PROSPECT-PRO spectral explorer — interface checks
+Release: 1.1.0, 2026-12-01
+
+Checked in the Codex integrated browser, served over HTTP on loopback:
+- English page title, headings, labels, hints, legends, units and source links.
+- Default spectrum loads at 400–2500 nm, with no observed console errors.
+- Saved spectra with Cab=40 and Cab=80; editable spectrum changed to Cab=20,
+  then Cab=60. All six saved R/T/A SVG paths remained unchanged while the
+  three current paths changed. Each spectrum retained its own color.
+- Reflectance, transmittance and absorptance display with distinct line styles.
+- Removing Spectrum 1 updates differences to identify Spectrum 2 by name.
+- SWIR selection and fraction units update the axes and numeric readout.
+- Cprot=0.006 triggers an English warning, fades the last valid plot and
+  disables saving and both exports.
+- Reset plot clears saved spectra, restores Cab=40 and the other defaults,
+  and restores the full spectral range. Output checkboxes and scale remain
+  independent settings.
+- Visual review of the desktop interface and the nine existing teaching
+  illustrations: public-facing text is in English.
+
+Export serializers checked with a simulated DOM using the release app.js:
+- CSV: 4202 rows for two complete spectra, English scenario names, 400–2500 nm
+  per spectrum, all three outputs as fractions, and R+T+A=1 within 1e-14.
+- SVG: valid XML, English title and output labels, axes and provenance.
+- These serializer checks do not claim native-download coverage across browsers.
+
+Numerical checks are recorded in validation.json and reproduced by verify.py.
+
+Limits:
+- Direct file:// navigation/double-click opening was not tested in the integrated
+  browser. Static inspection confirms that model code, styles, coefficients and
+  license are embedded, with no required fetch/import/CDN network dependency.
+- Not every browser or screen size has been tested.
+- Numerical equivalence is not experimental validation against measured leaves.

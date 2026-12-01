@@ -1,0 +1,64 @@
+name: Validate and publish spectral explorer
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+          cache: pip
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Install numerical dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Build standalone HTML
+        run: python Model_Interface/build.py
+      - name: Verify numerical equivalence and provenance
+        run: python Model_Interface/verify.py
+      - name: Check committed HTML is up to date
+        run: git diff --exit-code -- Model_Interface/index.html Model_Interface/provenance.json Model_Interface/LICENSE
+      - name: Prepare website
+        run: |
+          mkdir _site
+          cp Model_Interface/index.html _site/index.html
+          cp LICENSE _site/LICENSE.txt
+          touch _site/.nojekyll
+      - name: Upload website
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4

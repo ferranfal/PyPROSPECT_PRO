@@ -1,0 +1,72 @@
+{
+  "passed": true,
+  "date": "2026-12-01",
+  "reference": "../prospect.py",
+  "cases": 137,
+  "bands_per_case": 2101,
+  "spectral_values_compared": 863511,
+  "seed": 20261130,
+  "max_absolute_error": {
+    "reflectance": 3.354751476614126e-10,
+    "transmittance": 3.354754252171688e-10,
+    "absorptance": 4.9960036108132044e-15
+  },
+  "worst_case_index": {
+    "reflectance": 23,
+    "transmittance": 23,
+    "absorptance": 60
+  },
+  "tolerance_absolute": 1e-09,
+  "output_min": -5.551115123125783e-16,
+  "output_max": 0.9847382845252194,
+  "e1_values_compared": 500,
+  "e1_max_relative_error": 1.0444750195690324e-14,
+  "invalid_inputs_rejected": 40,
+  "provenance": {
+    "interface_version": "1.1.0",
+    "model": "PROSPECT-PRO",
+    "created": "2026-12-01",
+    "coefficient_file": "../dataSpec_PRO.txt",
+    "coefficient_sha256": "cb2da8cef652ef90e666aef302689936d4ddf817c7908484a3fd06e1467fd3a5",
+    "python_reference": "../prospect.py",
+    "python_reference_sha256": "438bd9dcf29470bde586eb0ef490eeaf3072a40d0767388b8eb0fab13a15dc64",
+    "javascript_sha256": "3c6d6aeddac746e41946c7b114970e8907077faadb836037efb801914004f456",
+    "license": "GPL-3.0-only",
+    "wavelength_nm": {
+      "start": 400,
+      "end": 2500,
+      "step": 1,
+      "count": 2101
+    },
+    "alpha_degrees": 40,
+    "units": {
+      "N": "1",
+      "Cab": "ug/cm2",
+      "Car": "ug/cm2",
+      "Ant": "ug/cm2",
+      "Cbrown": "arbitrary",
+      "Cw": "cm",
+      "Cprot": "g/cm2",
+      "Ccbc": "g/cm2"
+    },
+    "optical_output_unit": "fraction",
+    "output_kind": "simulated",
+    "references": [
+      "https://doi.org/10.1016/j.rse.2020.112173",
+      "https://doi.org/10.21105/joss.06027",
+      "https://jbferet.gitlab.io/prospect/articles/prospect.html"
+    ],
+    "coefficient_columns": [
+      "lambda",
+      "nrefrac",
+      "SAC_CHL",
+      "SAC_CAR",
+      "SAC_ANT",
+      "SAC_BROWN",
+      "SAC_EWT",
+      "SAC_PROT",
+      "SAC_CBC"
+    ]
+  },
+  "scope": "Numerical equivalence to local Python implementation; not experimental validation of real leaves."
+}
