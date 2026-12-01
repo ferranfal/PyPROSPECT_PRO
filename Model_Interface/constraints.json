@@ -1,9 +1,9 @@
 {
-  "version": "2026-12-01.v1",
-  "purpose": "Editable crop-specific nitrogen review limits and leaf PROSPECT-PRO simulation priors.",
-  "scope": "Fresh leaf reflectance. Crops are never pooled. Published simulation settings are not physiological limits or measured distributions.",
+  "version": "2026-12-02.v2",
+  "purpose": "Source-scoped leaf PROSPECT-PRO exploration priors, with unchanged doctoral nitrogen review settings.",
+  "scope": "Fresh-leaf scenarios assembled separately for each crop. Individual bounds can come from different experiments; neither their Cartesian product nor the two marginal corners are a measured population or a physiological envelope.",
   "measured_data_policy": "Apply only nitrogen_pct and its source_overrides. Mask rejected nitrogen and dependent derived traits; preserve raw values, optical rows and independent traits. No clipping or imputation. Other intervals constrain simulations only.",
-  "evidence_policy": "References and numeric evidence describe the available reviewed literature, not an exhaustive search. Operational envelopes and generic fallbacks are explicit. Priors were fixed before this run; measured validation outcomes do not tune them. Some nitrogen screens already use original public dataset ranges: this is conditional transfer evaluation, not blind independent external validation.",
+  "evidence_policy": "Each optical bound identifies published measurements, model inversions, simulation priors or assumptions. Do not treat source-specific extrema as universal crop limits. This revision corrects zero pigment presets and unsupported extensions; it does not establish a validated joint sampling distribution. Nitrogen screening settings are retained unchanged, not revalidated by this optical review.",
   "simulation": {
     "n_samples": 10000,
     "seed": 42,
@@ -66,32 +66,34 @@
         "lower": 1.2,
         "upper": 2.6,
         "unit": "dimensionless",
-        "evidence_type": "published_prior",
-        "evidence": "Berger 2018 Table 2: 1.2-2.6 for maize/soybean. Soybean upper bound widened to 3.0: Boren 2019 Table 2 soy inversions span 1.61-2.96; inversion estimates, not direct assays.",
+        "evidence_type": "published_simulation_prior",
+        "evidence": "Berger 2018 Table 2, maize leaf submodel structure prior; retained without extension.",
         "references": [
-          "https://doi.org/10.3390/rs10122063",
-          "https://doi.org/10.3390/rs11101236"
-        ]
+          "https://doi.org/10.3390/rs10122063"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cab": {
-        "lower": 0,
-        "upper": 85,
+        "lower": 19.5,
+        "upper": 83,
         "unit": "ug/cm2",
-        "evidence_type": "published_simulation_prior",
-        "evidence": "Berger 2018 Table 2, maize/soybean leaf submodel: 0-85.",
+        "evidence_type": "published_observed_range",
+        "evidence": "Berger 2018 Table 1: maize LCC observations (n=169), rather than the 0-85 LUT domain in Table 2. Study-specific marginal range.",
         "references": [
           "https://doi.org/10.3390/rs10122063"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Car": {
-        "lower": 0,
-        "upper": 20,
+        "lower": 4,
+        "upper": 16,
         "unit": "ug/cm2",
         "evidence_type": "published_simulation_prior",
-        "evidence": "Berger 2018 Table 2: 0-20; literature-derived simulation prior.",
+        "evidence": "Yan 2023 Table 2, maize PROSPECT submodel prior. Positive published simulation range, not measured chemical extrema.",
         "references": [
-          "https://doi.org/10.3390/rs10122063"
-        ]
+          "https://doi.org/10.3390/s23229121"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ant": {
         "lower": 0,
@@ -101,7 +103,8 @@
         "evidence": "Berger 2018 Table 2: 0-2; simulation prior, not crop chemical measurements.",
         "references": [
           "https://doi.org/10.3390/rs10122063"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cbrown": {
         "lower": 0,
@@ -111,7 +114,8 @@
         "evidence": "Green-leaf baseline fixed at zero; an explicit assumption, not measured absence.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cw": {
         "lower": 0.001,
@@ -121,7 +125,8 @@
         "evidence": "Berger 2018 Table 2: 0.001-0.05 cm. EWT in g/cm2 is numerically equivalent at water density 1 g/cm3.",
         "references": [
           "https://doi.org/10.3390/rs10122063"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "LMA": {
         "lower": 0.001,
@@ -132,7 +137,8 @@
         "references": [
           "https://doi.org/10.3390/rs10122063",
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cprot": {
         "lower": 2.215e-05,
@@ -142,7 +148,8 @@
         "evidence": "Derived envelope from the nitrogen, LMA and generic protein/N factor bounds; not a measured protein range. Joint simulation must satisfy the formula.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ccbc": {
         "lower": 0.00071205,
@@ -152,8 +159,10 @@
         "evidence": "Derived envelope from LMA-Cprot, nonnegative by construction; not an independent CBC assay range.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
-      }
+        ],
+        "reviewed_on": "2026-12-02"
+      },
+      "profile_scope": "Maize: field chlorophyll range plus published optical simulation priors. Water and dry-matter bounds remain broad."
     },
     "wheat": {
       "species": "Triticum aestivum",
@@ -184,45 +193,47 @@
       },
       "Nstruct": {
         "lower": 1,
-        "upper": 2.5,
+        "upper": 2,
         "unit": "dimensionless",
-        "evidence_type": "operational_envelope",
-        "evidence": "Ren 2021 Table 1: 1-2. Extended to 2.5 around Boren 2019 pooled wheat/rice inversion range 1-2.23; pooled evidence is not wheat-only.",
+        "evidence_type": "published_simulation_prior",
+        "evidence": "Ren 2021 Table 1, wheat yellow-rust sensitivity experiment; exact simulation settings without analyst widening.",
         "references": [
-          "https://doi.org/10.1016/j.jag.2021.102384",
-          "https://doi.org/10.3390/rs11101236"
-        ]
+          "https://doi.org/10.1016/j.jag.2021.102384"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cab": {
-        "lower": 0,
-        "upper": 85,
+        "lower": 13.8,
+        "upper": 83.8,
         "unit": "ug/cm2",
-        "evidence_type": "operational_envelope",
-        "evidence": "Ren 2021 Table 1: 13.8-83.8. Rounded upper and extended lower for low-pigment leaves; analyst envelope.",
+        "evidence_type": "published_simulation_prior",
+        "evidence": "Ren 2021 Table 1, wheat yellow-rust sensitivity experiment; exact simulation settings without analyst widening.",
         "references": [
           "https://doi.org/10.1016/j.jag.2021.102384"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Car": {
-        "lower": 0,
-        "upper": 20,
+        "lower": 3.6,
+        "upper": 13.6,
         "unit": "ug/cm2",
-        "evidence_type": "operational_envelope",
-        "evidence": "Ren 2021 Table 1: 3.6-13.6; broadened prior for stress and phenology, not a reported wheat range.",
+        "evidence_type": "published_simulation_prior",
+        "evidence": "Ren 2021 Table 1, wheat yellow-rust sensitivity experiment; exact simulation settings without analyst widening.",
         "references": [
           "https://doi.org/10.1016/j.jag.2021.102384"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ant": {
-        "lower": 0,
-        "upper": 2,
+        "lower": 1,
+        "upper": 1,
         "unit": "ug/cm2",
-        "evidence_type": "generic_fallback",
-        "evidence": "Ren fixes 1.0; use 0-2 as a generic crop sensitivity prior. No wheat-specific measured interval established.",
+        "evidence_type": "fixed_published_prior",
+        "evidence": "Ren 2021 Table 1, wheat yellow-rust sensitivity experiment; exact simulation settings without analyst widening. Anthocyanin content fixed at 1; not a measured wheat-wide interval.",
         "references": [
-          "https://doi.org/10.1016/j.jag.2021.102384",
-          "https://doi.org/10.3390/rs10122063"
-        ]
+          "https://doi.org/10.1016/j.jag.2021.102384"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cbrown": {
         "lower": 0,
@@ -232,48 +243,54 @@
         "evidence": "Ren 2021 Table 1 fixes brown pigment to zero.",
         "references": [
           "https://doi.org/10.1016/j.jag.2021.102384"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cw": {
         "lower": 0.005,
         "upper": 0.02,
         "unit": "cm",
         "evidence_type": "published_simulation_prior",
-        "evidence": "Ren 2021 Table 1: 0.005-0.02.",
+        "evidence": "Ren 2021 Table 1, wheat yellow-rust sensitivity experiment; exact simulation settings without analyst widening.",
         "references": [
           "https://doi.org/10.1016/j.jag.2021.102384"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "LMA": {
-        "lower": 0.001,
-        "upper": 0.01,
+        "lower": 0.0015,
+        "upper": 0.003,
         "unit": "g/cm2",
-        "evidence_type": "operational_envelope",
-        "evidence": "Coast Table 2: 14.2-59.0 g/m2 = 0.00142-0.00590 g/cm2. Broadened to 0.001-0.01 across experiments; not a published universal limit.",
+        "evidence_type": "published_simulation_prior",
+        "evidence": "Ren 2021 Table 1, wheat yellow-rust sensitivity experiment; exact simulation settings without analyst widening. Published Cm is total dry mass per area; in PROSPECT-PRO it is partitioned into Cprot+Ccbc.",
         "references": [
-          "https://doi.org/10.1111/pce.13544"
-        ]
+          "https://doi.org/10.1016/j.jag.2021.102384"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cprot": {
-        "lower": 2.215e-05,
-        "upper": 0.003544,
+        "lower": 3.3225e-05,
+        "upper": 0.0010632,
         "unit": "g/cm2",
         "evidence_type": "derived_constraint",
         "evidence": "Derived envelope from the nitrogen, LMA and generic protein/N factor bounds; not a measured protein range. Joint simulation must satisfy the formula.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ccbc": {
-        "lower": 0.0006456,
-        "upper": 0.0097785,
+        "lower": 0.0009684,
+        "upper": 0.00293355,
         "unit": "g/cm2",
         "evidence_type": "derived_constraint",
         "evidence": "Derived envelope from LMA-Cprot, nonnegative by construction; not an independent CBC assay range.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
-      }
+        ],
+        "reviewed_on": "2026-12-02"
+      },
+      "profile_scope": "Wheat: published yellow-rust sensitivity settings. These are simulation priors, not limits for all wheat leaves."
     },
     "citrus": {
       "species": "Citrus spp. (retain source taxa)",
@@ -300,7 +317,8 @@
         "evidence": "Murcott citrus study Table 1: 1-2, prior knowledge.",
         "references": [
           "https://doi.org/10.1016/j.jafr.2025.102431"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cab": {
         "lower": 30,
@@ -310,7 +328,8 @@
         "evidence": "Murcott citrus study Table 1: 30-85; not representative of all Citrus taxa or chlorotic leaves.",
         "references": [
           "https://doi.org/10.1016/j.jafr.2025.102431"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Car": {
         "lower": 10,
@@ -320,7 +339,8 @@
         "evidence": "Murcott citrus study Table 1 fixes carotenoids at 10. Editable fixed prior, not a measured interval.",
         "references": [
           "https://doi.org/10.1016/j.jafr.2025.102431"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ant": {
         "lower": 0,
@@ -331,7 +351,8 @@
         "references": [
           "https://doi.org/10.1016/j.jafr.2025.102431",
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cbrown": {
         "lower": 0,
@@ -341,7 +362,8 @@
         "evidence": "Murcott citrus study Table 1 fixes brown pigment at zero.",
         "references": [
           "https://doi.org/10.1016/j.jafr.2025.102431"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cw": {
         "lower": 0.01,
@@ -352,7 +374,8 @@
         "references": [
           "https://doi.org/10.1016/j.jafr.2025.102431",
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "LMA": {
         "lower": 0.01,
@@ -363,7 +386,8 @@
         "references": [
           "https://doi.org/10.1016/j.jafr.2025.102431",
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cprot": {
         "lower": 0.0002215,
@@ -373,7 +397,8 @@
         "evidence": "Derived envelope from the nitrogen, LMA and generic protein/N factor bounds; not a measured protein range. Joint simulation must satisfy the formula.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ccbc": {
         "lower": 0.007785,
@@ -383,8 +408,10 @@
         "evidence": "Derived envelope from LMA-Cprot, nonnegative by construction; not an independent CBC assay range.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
-      }
+        ],
+        "reviewed_on": "2026-12-02"
+      },
+      "profile_scope": "Citrus: Murcott-based priors. Water/dry-matter unit interpretation remains provisional; not all Citrus taxa."
     },
     "grapevine": {
       "species": "Vitis vinifera",
@@ -403,35 +430,37 @@
         "unconfirmed_mass_basis_datasets": []
       },
       "Nstruct": {
-        "lower": 1,
-        "upper": 3,
+        "lower": 1.6,
+        "upper": 1.8,
         "unit": "dimensionless",
-        "evidence_type": "generic_fallback",
-        "evidence": "Generic leaf prior 1-3; no grapevine-only measured structural range verified. Structure is a model parameter.",
+        "evidence_type": "published_simulation_prior",
+        "evidence": "Zarco-Tejada 2013 Table 2: PROSPECT-5 structure prior for vineyard simulations. Transferred as an exploratory structure prior, not a direct measurement or universal varietal range.",
         "references": [
-          "https://rtm-suite.wur.nl/toolsrtm/articles/parameter-glossary.html"
-        ]
+          "https://doi.org/10.1016/j.agrformet.2012.12.013"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cab": {
-        "lower": 0,
-        "upper": 80,
+        "lower": 22.07,
+        "upper": 73.23,
         "unit": "ug/cm2",
-        "evidence_type": "operational_envelope",
-        "evidence": "Farajpoor 2025 Table 1 measured chlorophyll 22.07-73.23; broadened for low-pigment leaves. Do not treat its imputed pigments as measured labels.",
+        "evidence_type": "published_observed_range",
+        "evidence": "Farajpoor 2025 Table 1, measured chlorophyll in the fully labelled set. Excludes imputed chlorophyll values; no extension to zero.",
         "references": [
-          "https://pmc.ncbi.nlm.nih.gov/articles/PMC13109300/"
-        ]
+          "https://doi.org/10.1016/j.plaphe.2025.100142"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Car": {
-        "lower": 0,
-        "upper": 20,
+        "lower": 4,
+        "upper": 14,
         "unit": "ug/cm2",
-        "evidence_type": "generic_fallback",
-        "evidence": "Generic crop prior from Berger 2018, not grapevine-specific measured bounds. Farajpoor carotenoids are model-derived and do not establish independent chemical limits.",
+        "evidence_type": "published_simulation_prior",
+        "evidence": "Zarco-Tejada 2013 Table 2: vineyard carotenoid simulation prior. Farajpoor model-imputed carotenoids are not used as independent measurements.",
         "references": [
-          "https://doi.org/10.3390/rs10122063",
-          "https://pmc.ncbi.nlm.nih.gov/articles/PMC13109300/"
-        ]
+          "https://doi.org/10.1016/j.agrformet.2012.12.013"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ant": {
         "lower": 0,
@@ -441,7 +470,8 @@
         "evidence": "Generic crop prior; no independent grapevine chemical interval verified. Does not cover every red or senescent leaf.",
         "references": [
           "https://doi.org/10.3390/rs10122063"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cbrown": {
         "lower": 0,
@@ -451,48 +481,54 @@
         "evidence": "Green-leaf baseline assumption; not a measured absence or a senescence model.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cw": {
-        "lower": 0.005,
-        "upper": 0.035,
+        "lower": 0.00886,
+        "upper": 0.02774,
         "unit": "cm",
-        "evidence_type": "operational_envelope",
-        "evidence": "Farajpoor 2025 Table 1 measured EWT 8.86-27.74 mg/cm2 = 0.00886-0.02774 cm; broadened envelope.",
+        "evidence_type": "published_observed_range",
+        "evidence": "Farajpoor 2025 Table 1: measured EWT 8.86-27.74 mg/cm2. Divide by 1000 and by water density 1 g/cm3 to obtain cm.",
         "references": [
-          "https://pmc.ncbi.nlm.nih.gov/articles/PMC13109300/"
-        ]
+          "https://doi.org/10.1016/j.plaphe.2025.100142"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "LMA": {
-        "lower": 0.003,
-        "upper": 0.015,
+        "lower": 0.003509,
+        "upper": 0.01183,
         "unit": "g/cm2",
-        "evidence_type": "operational_envelope",
-        "evidence": "Farajpoor 2025 Table 1 LMA 35.09-118.3 g/m2 = 0.003509-0.01183 g/cm2; broadened envelope.",
+        "evidence_type": "published_observed_range",
+        "evidence": "Farajpoor 2025 Table 1: measured LMA 35.09-118.3 g/m2; divide by 10000 to obtain g/cm2.",
         "references": [
-          "https://pmc.ncbi.nlm.nih.gov/articles/PMC13109300/"
-        ]
+          "https://doi.org/10.1016/j.plaphe.2025.100142"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cprot": {
-        "lower": 6.645e-05,
-        "upper": 0.0033225,
+        "lower": 7.772435e-05,
+        "upper": 0.002620345,
         "unit": "g/cm2",
         "evidence_type": "derived_constraint",
         "evidence": "Derived envelope from the nitrogen, LMA and generic protein/N factor bounds; not a measured protein range. Joint simulation must satisfy the formula.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ccbc": {
-        "lower": 0.0023355,
-        "upper": 0.01466775,
+        "lower": 0.0027317565,
+        "upper": 0.0115679655,
         "unit": "g/cm2",
         "evidence_type": "derived_constraint",
         "evidence": "Derived envelope from LMA-Cprot, nonnegative by construction; not an independent CBC assay range.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
-      }
+        ],
+        "reviewed_on": "2026-12-02"
+      },
+      "profile_scope": "Grapevine: measured traits plus separate vineyard simulation priors. Their combinations are not observed leaves."
     },
     "soybean": {
       "species": "Glycine max",
@@ -512,35 +548,37 @@
         "unconfirmed_mass_basis_datasets": []
       },
       "Nstruct": {
-        "lower": 1.2,
-        "upper": 3.0,
+        "lower": 1.61,
+        "upper": 2.96,
         "unit": "dimensionless",
-        "evidence_type": "operational_envelope",
-        "evidence": "Berger 2018 Table 2: 1.2-2.6 for maize/soybean. Soybean upper bound widened to 3.0: Boren 2019 Table 2 soy inversions span 1.61-2.96; inversion estimates, not direct assays.",
+        "evidence_type": "published_inversion_range",
+        "evidence": "Boren 2019 Table 2: soybean dicotyledon model inversion estimates, n=112. Exact extrema; not a direct chemical or anatomical assay.",
         "references": [
-          "https://doi.org/10.3390/rs10122063",
           "https://doi.org/10.3390/rs11101236"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cab": {
-        "lower": 0,
-        "upper": 85,
+        "lower": 8.49,
+        "upper": 114.501,
         "unit": "ug/cm2",
-        "evidence_type": "published_simulation_prior",
-        "evidence": "Berger 2018 Table 2, maize/soybean leaf submodel: 0-85.",
+        "evidence_type": "published_observed_range",
+        "evidence": "Oliveira 2025 Table 2: extracted Chl a+b 84.90-1145.01 mg/m2, multiplied by 0.1 to obtain ug/cm2. Controlled water-deficit experiment; 264 analyses from 88 plants with three technical replicates each. Not 264 independent plants.",
         "references": [
-          "https://doi.org/10.3390/rs10122063"
-        ]
+          "https://doi.org/10.3390/rs17203409"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Car": {
-        "lower": 0,
-        "upper": 20,
+        "lower": 1.391,
+        "upper": 18.098,
         "unit": "ug/cm2",
-        "evidence_type": "published_simulation_prior",
-        "evidence": "Berger 2018 Table 2: 0-20; literature-derived simulation prior.",
+        "evidence_type": "published_observed_range",
+        "evidence": "Oliveira 2025 Table 2: extracted carotenoids 13.91-180.98 mg/m2, multiplied by 0.1 to obtain ug/cm2. Same water-deficit experiment as Cab; marginal extrema do not identify paired observations.",
         "references": [
-          "https://doi.org/10.3390/rs10122063"
-        ]
+          "https://doi.org/10.3390/rs17203409"
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ant": {
         "lower": 0,
@@ -550,7 +588,8 @@
         "evidence": "Berger 2018 Table 2: 0-2; simulation prior, not crop chemical measurements.",
         "references": [
           "https://doi.org/10.3390/rs10122063"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cbrown": {
         "lower": 0,
@@ -560,7 +599,8 @@
         "evidence": "Green-leaf baseline fixed at zero; an explicit assumption, not measured absence.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cw": {
         "lower": 0.001,
@@ -570,7 +610,8 @@
         "evidence": "Berger 2018 Table 2: 0.001-0.05 cm. EWT in g/cm2 is numerically equivalent at water density 1 g/cm3.",
         "references": [
           "https://doi.org/10.3390/rs10122063"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "LMA": {
         "lower": 0.001,
@@ -581,7 +622,8 @@
         "references": [
           "https://doi.org/10.3390/rs10122063",
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Cprot": {
         "lower": 2.215e-05,
@@ -591,7 +633,8 @@
         "evidence": "Derived envelope from the nitrogen, LMA and generic protein/N factor bounds; not a measured protein range. Joint simulation must satisfy the formula.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
+        ],
+        "reviewed_on": "2026-12-02"
       },
       "Ccbc": {
         "lower": 0.00066775,
@@ -601,8 +644,29 @@
         "evidence": "Derived envelope from LMA-Cprot, nonnegative by construction; not an independent CBC assay range.",
         "references": [
           "https://doi.org/10.1016/j.rse.2020.112173"
-        ]
-      }
+        ],
+        "reviewed_on": "2026-12-02"
+      },
+      "profile_scope": "Soybean: pigments from a water-deficit experiment, structure from inversions, and broad water/dry-matter priors."
     }
+  },
+  "review": {
+    "date": "2026-12-02",
+    "status": "source_reviewed_exploration_priors_joint_distribution_unvalidated",
+    "supersedes": {
+      "version": "2026-12-01.v1",
+      "sha256": "c290e027e10a6c50072540c20b0a7b08b444f645b5489cc0c32de6f8edc57e65",
+      "archive": "constraints_history/2026-12-01.v1.json"
+    },
+    "historical_results": "The five existing 10000-row doctoral LUTs used the superseded SHA-256. They were audited read-only and were not regenerated, retrained, relabelled or edited in this revision.",
+    "scope": "Optical priors only. Existing nitrogen screens, source overrides, sampling settings and protein/N factor remain unchanged for compatibility. Changes affect future runs only.",
+    "before_research_use": "Review source/phenology compatibility, joint trait distributions, dry-matter/protein coupling and measurement geometry before generating replacement research LUTs. Existing software does not enforce this review status.",
+    "remaining_limits": [
+      "Maize and soybean Cw/LMA remain broad published simulation priors, not measured crop-wide distributions.",
+      "Citrus Cw/Cm units in the source table are inconsistent; the retained conventional-unit interpretation needs author confirmation.",
+      "Anthocyanin priors are not crop-wide chemical assays; grapevine retains an explicitly generic fallback.",
+      "Cprot/Ccbc bounds are derived marginal envelopes. Simultaneous marginal minima/maxima can violate the joint LMA/nitrogen constraints.",
+      "No claim of exhaustive bibliography coverage or experimental validation of every parameter combination."
+    ]
   }
 }

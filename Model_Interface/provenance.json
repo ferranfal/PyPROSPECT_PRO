@@ -1,5 +1,5 @@
 {
-  "interface_version": "1.2.0",
+  "interface_version": "1.2.1",
   "model": "PROSPECT-PRO",
   "created": "2026-12-02",
   "coefficient_file": "../dataSpec_PRO.txt",
@@ -26,8 +26,8 @@
     "Ccbc": "g/cm2"
   },
   "constraints_file": "constraints.json",
-  "constraints_version": "2026-12-01.v1",
-  "constraints_sha256": "c290e027e10a6c50072540c20b0a7b08b444f645b5489cc0c32de6f8edc57e65",
+  "constraints_version": "2026-12-02.v2",
+  "constraints_sha256": "b8c77f1402795e427e4fba1124ae4ce1f96bfb73fe298832549b1f21075f54cd",
   "optical_output_unit": "fraction",
   "output_kind": "simulated",
   "references": [

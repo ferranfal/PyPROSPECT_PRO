@@ -74,7 +74,7 @@
      });
    });
    const crop=crops[draft.crop];
-   $('preset-info').textContent=crop?`${crop.species} · ${constraints.version}. Editable simulation priors; not measured or physiological crop limits.`:'Custom spectrum · no assigned species. Set your own values within the exploration ranges.';
+   $('preset-info').textContent=crop?`${crop.profile_scope} Profile ${constraints.version}. See the evidence below.`:'Custom spectrum · no assigned species. Set your own values within the exploration ranges. Zero pigments are allowed for sensitivity experiments; they do not represent a typical green leaf.';
    $('crop-evidence').hidden=!crop;
    $('crop-evidence-content').replaceChildren();
    if(crop){

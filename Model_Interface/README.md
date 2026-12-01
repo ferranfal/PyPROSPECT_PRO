@@ -17,9 +17,11 @@ Saved spectra are lost when you close or reload the page; export them first if n
 
 ## Crop constraints
 
-`constraints.json` is an unchanged copy of the doctoral project's `A2_leaf_optical/constraints.json`, version `2026-12-01.v1`. It is the only doctoral source file imported. Its original evidence descriptions, references, units, nitrogen review settings and simulation settings remain intact for traceability. The explorer reads only the eight PROSPECT marginal priors; `Nstruct` maps to the structural parameter `N`. It does not run nitrogen screening, convert nitrogen into protein, sample a LUT, train a model, or enforce the JSON's joint LMA/nitrogen restrictions. Combining all protein/CBC minima or maxima can violate those joint assumptions.
+`constraints.json` is synchronized with the doctoral project's `A2_leaf_optical/constraints.json`, version `2026-12-02.v2`. It is the only doctoral configuration imported. The [source review](CONSTRAINTS_REVIEW.md) documents corrected pigment bounds, removed analyst extensions and remaining uncertainty. The [original version](constraints_history/2026-12-01.v1.json) is archived unchanged for historical reproducibility. Existing doctoral simulations and analyses have not been regenerated.
 
-Crop controls use the exact JSON bounds, without clipping or rounding the imported values. The custom browser domain covers both the original exploration domain and the imported priors; in this version, the protein maximum therefore expands from 0.005 to 0.006645 g/cm². The Python API, `model.js`, model equations and optical coefficients are unchanged. **Crop priors and sources** in the trait panel exposes the evidence for the selected crop.
+The explorer reads the eight PROSPECT marginal priors; `Nstruct` maps to `N`. It does not screen nitrogen, sample a LUT, train a model or enforce joint LMA/nitrogen restrictions. Combining all protein/CBC minima or maxima can violate those joint assumptions. Positive crop pigment bounds do not certify every parameter combination as a real leaf.
+
+Controls use the exact JSON bounds without rounding or clipping. **Crop priors and sources** displays evidence types, units and references. Each profile has a visible scope note. The custom exploration domain covers the imported priors, including soybean Cab up to 114.501 µg/cm² and Cprot up to 0.006645 g/cm². Zeros remain available in custom sensitivity experiments. The Python API, `model.js`, model equations and optical coefficients are unchanged.
 
 The builder embeds the complete JSON in `index.html` and records its version and SHA-256 in `provenance.json`. Updating the JSON and rebuilding is enough to update the presets; neither a network request nor access to the doctoral project is needed at runtime.
 
@@ -28,7 +30,7 @@ The following table describes the custom exploration domain; each crop uses its 
 | Input | Model unit | Interface range |
 |---|---|---|
 | N, structure | Dimensionless | 1–3 |
-| Cab, chlorophyll a+b | µg/cm² | 0–100 |
+| Cab, chlorophyll a+b | µg/cm² | 0–114.501 |
 | Car, carotenoids | µg/cm² | 0–30 |
 | Ant, anthocyanins | µg/cm² | 0–40 |
 | Cbrown, brown pigments | Arbitrary units | 0–1 |
@@ -77,4 +79,4 @@ Maintenance files: `interface.template.html`, `app.js`, `model.js`, `build.py`, 
 - Official documentation: https://jbferet.gitlab.io/prospect/articles/prospect.html
 - [Mathematical guide](../math.md).
 
-GPL-3.0-only, following the implementation adapted from Jean-Baptiste Féret and Florian de Boissieu. The complete LICENSE is preserved and embedded in the HTML. Interface 1.2.0, December 2, 2026.
+GPL-3.0-only, following the implementation adapted from Jean-Baptiste Féret and Florian de Boissieu. The complete LICENSE is preserved and embedded in the HTML. Interface 1.2.1, December 2, 2026.

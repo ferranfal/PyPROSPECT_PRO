@@ -40,6 +40,23 @@ constraints = json.loads((HERE/'constraints.json').read_text())
 assert json.loads(re.search(r'id="crop-constraints">(.*?)</script>', html, re.S).group(1)) == constraints
 assert metadata['constraints_sha256'] == hashlib.sha256((HERE/'constraints.json').read_bytes()).hexdigest()
 assert metadata['constraints_version'] == constraints['version']
+# Source-reviewed crop presets exclude pigment-free corners. Preserve historical
+# reproducibility and ensure revised LMA bounds propagate to derived contents.
+archive = constraints['review']['supersedes']
+assert hashlib.sha256((HERE/archive['archive']).read_bytes()).hexdigest() == archive['sha256']
+previous = json.loads((HERE/archive['archive']).read_text())
+assert constraints['simulation'] == previous['simulation']
+for name, crop in constraints['crops'].items():
+    assert crop['nitrogen_pct'] == previous['crops'][name]['nitrogen_pct']
+    for key in ['Cab', 'Car']:
+        assert 0 < crop[key]['lower'] <= crop[key]['upper'], (name, key)
+    nlo, nhi = [crop['nitrogen_pct'][k] for k in ['lower', 'upper']]
+    llo, lhi = [crop['LMA'][k] for k in ['lower', 'upper']]
+    f = constraints['simulation']['protein_n_factor']['value']
+    expected_bounds = {'Cprot': (f*nlo/100*llo, f*nhi/100*lhi),
+                       'Ccbc': ((1-f*nhi/100)*llo, (1-f*nlo/100)*lhi)}
+    for key, values in expected_bounds.items():
+        assert np.allclose([crop[key][k] for k in ['lower','upper']], values, rtol=1e-12, atol=1e-15), (name, key)
 base = dict(N=1.5,Cab=40,Car=8,Ant=0,Cbrown=0,Cw=0.01,Cprot=0.001,Ccbc=0.009)
 keys = list(base)
 bounds = [(1,3),(0,100),(0,30),(0,40),(0,1),(0,.06),(0,.005),(0,.03)]

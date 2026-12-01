@@ -1,22 +1,18 @@
 # PyPROSPECT PRO
 
-**Explore how leaf traits shape reflectance, transmittance, and absorptance.**
+**A Python implementation of PROSPECT-PRO, a radiative transfer model at leaf scale.**
 
-[Open the interactive spectral explorer](https://ferranfal.github.io/PyPROSPECT_PRO/) · [Mathematical guide](math.md) · [Interface guide](Model_Interface/README.md)
+[Mathematical guide](math.md) · [Python examples](example.py) · [Interactive explorer](https://ferranfal.github.io/PyPROSPECT_PRO/)
 
-PyPROSPECT PRO contains a Python implementation of PROSPECT-PRO and an independent JavaScript port for interactive exploration. The browser dashboard runs entirely on your device: no account, Python installation, server-side calculation, or external JavaScript library is required.
+## What is PROSPECT?
 
-## Interactive explorer
+PROSPECT models how a leaf reflects, transmits and absorbs light from its structure and composition. It represents the leaf as a stack of effective optical layers. Light is scattered at interfaces and absorbed within those layers; the wavelength-dependent absorption depends on the amounts of pigments, water and dry constituents. The structural parameter `N` controls the effective layer stack. This physical model was introduced by [Jacquemoud and Baret (1990)](https://doi.org/10.1016/0034-4257(90)90100-Z).
 
-Open the [public website](https://ferranfal.github.io/PyPROSPECT_PRO/), or download [Model_Interface/index.html](https://github.com/ferranfal/PyPROSPECT_PRO/raw/refs/heads/main/Model_Interface/index.html) and open it in a current desktop browser. The HTML embeds the model, optical coefficients, styles, and GPL license, so the downloaded file also works offline. Reference and source-code links require Internet access.
+PROSPECT-PRO separates total dry matter into proteins (`Cprot`) and other carbon-based constituents (`Ccbc`), alongside chlorophylls, carotenoids, anthocyanins and water. See [Féret et al. (2021)](https://doi.org/10.1016/j.rse.2020.112173) and the [official model documentation](https://jbferet.gitlab.io/prospect/articles/prospect.html).
 
-- Adjust eight leaf parameters and see the spectrum update immediately; choose custom inputs or maize, wheat, citrus, grapevine and soybean priors.
-- Switch between one absolute-value curve and two interval corner curves; save and reload scenarios for comparison.
-- Save up to eight spectra and compare them with the current editable spectrum.
-- Switch between reflectance, transmittance, and absorptance; inspect visible, NIR, or SWIR regions.
-- Read values at a selected wavelength and export all spectra to CSV or the plot to SVG.
+This repository implements the **forward model**: supply leaf traits and obtain simulated reflectance, transmittance and absorptance over **400–2500 nm**, sampled every 1 nm. These fractions describe the outgoing and absorbed light, with `R + T + A = 1`. They can support sensitivity studies, controlled comparisons and synthetic lookup tables for research. Retrieving traits from measured spectra requires an additional inversion or estimation method; this package does not automatically infer leaf chemistry from observations.
 
-Saved spectra last for the current page session. Export a CSV before closing the page if you need to keep them.
+The Python model is the core of the project. An independent JavaScript implementation provides an optional interactive explorer using the same optical coefficients. For the equations and a worked example, read the [mathematical guide](math.md).
 
 ## Python quick start
 
@@ -40,8 +36,8 @@ A single-leaf result has 2101 rows, one per wavelength from 400 to 2500 nm, and 
 
 ```python
 model = Prospect(
-    N=(1, 3),
-    Cab=(0, 80),
+    N=(1.2, 2),
+    Cab=(20, 60),
     n_samples=10_000,
     distribution="uniform",
     seed=42,
@@ -66,7 +62,7 @@ The example above returns 10,000 rows and 2109 columns. Calculations use float64
 | Parameter | Meaning | Unit | Browser range |
 |---|---|---|---|
 | `N` | Effective leaf structure | Dimensionless | 1–3 |
-| `Cab` | Chlorophyll a+b | µg/cm² | 0–100 |
+| `Cab` | Chlorophyll a+b | µg/cm² | 0–114.501 |
 | `Car` | Carotenoids | µg/cm² | 0–30 |
 | `Ant` | Anthocyanins | µg/cm² | 0–40 |
 | `Cbrown` | Brown pigment absorption parameter | Arbitrary units | 0–1 |
@@ -77,6 +73,16 @@ The example above returns 10,000 rows and 2109 columns. Calculations use float64
 `N` describes structure, not chemical nitrogen. Protein content is not inferred from nitrogen. Total dry matter is `Cprot + Ccbc`; it is not added as a second absorption term. Outputs are simulated leaf-scale hemispherical fractions with effective input-angle limit α = 40°. They do not represent a canopy or an ASD leaf-clip observation. Changing water alone does not reproduce every effect of leaf drying. A 1 nm sampling step is not an instrument's optical resolution.
 
 The [mathematical guide](math.md) explains the equations, units, and a worked example with conceptual illustrations. Coefficients in [dataSpec_PRO.txt](dataSpec_PRO.txt) retain their original values and SHA-256 checksum `cb2da8cef652ef90e666aef302689936d4ddf817c7908484a3fd06e1467fd3a5`.
+
+## Interactive explorer
+
+Open the [public explorer](https://ferranfal.github.io/PyPROSPECT_PRO/), or download [Model_Interface/index.html](https://github.com/ferranfal/PyPROSPECT_PRO/raw/refs/heads/main/Model_Interface/index.html) and open it in a desktop browser. The standalone HTML embeds the model, coefficients, styles and license and calculates offline.
+
+- Adjust the eight inputs using custom values or literature profiles for maize, wheat, citrus, grapevine and soybean.
+- Compare a single absolute-value spectrum or two interval corner scenarios; save up to eight spectra for the current session.
+- Inspect reflectance, transmittance and absorptance, and export spectra to CSV or the plot to SVG.
+
+The [interface guide](Model_Interface/README.md) explains controls and exports. The [constraints review](Model_Interface/CONSTRAINTS_REVIEW.md) documents the source, scope and remaining uncertainties of the crop profiles. Published simulation settings, measured extrema and model estimates are distinguished explicitly. Two corner curves do not form a spectral envelope, and independently combining marginal bounds does not establish a biologically valid training population. The archived original JSON preserves the settings of historical simulations; the revised profiles do not regenerate or validate those results.
 
 ## Development and verification
 
@@ -94,6 +100,7 @@ Edit `interface.template.html`, `app.js`, and `model.js`, then rebuild; do not e
 
 ## References and license
 
+- Jacquemoud and Baret (1990), PROSPECT: [doi:10.1016/0034-4257(90)90100-Z](https://doi.org/10.1016/0034-4257(90)90100-Z).
 - Féret, Berger, de Boissieu, and Malenovský (2021), PROSPECT-PRO: [doi:10.1016/j.rse.2020.112173](https://doi.org/10.1016/j.rse.2020.112173).
 - Féret and de Boissieu (2024), the `prospect` package: [doi:10.21105/joss.06027](https://doi.org/10.21105/joss.06027).
 - [Official prospect documentation](https://jbferet.gitlab.io/prospect/articles/prospect.html).

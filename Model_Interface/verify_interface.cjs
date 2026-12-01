@@ -37,6 +37,7 @@ const keys=['N','Cab','Car','Ant','Cbrown','Cw','Cprot','Ccbc'];
      assert.equal(Number(await page.inputValue('#input-'+key+'-minimum')),b.lower);
      assert.equal(Number(await page.inputValue('#input-'+key+'-maximum')),b.upper);
    }
+   await page.screenshot({path:path.join(output,crop+'-interval.png'),fullPage:true});
    await page.check('#mode-absolute');await good();assert.equal((await paths()).length,1);
    for(const key of keys){const b=data[key==='N'?'Nstruct':key];assert.ok(Math.abs(Number(await page.inputValue('#input-'+key))-(b.lower+b.upper)/2)<1e-12);}
    await page.check('#mode-interval');await good();
@@ -65,15 +66,18 @@ const keys=['N','Cab','Car','Ant','Cbrown','Cw','Cprot','Ccbc'];
  assert.equal(svgResult.errors,0);assert.equal(svgResult.curves,3);assert.equal(svgResult.metadata.scenarios.length,3);assert.equal(svgResult.metadata.scenarios[0].parameters.Cab,70);
  // Reload the saved pair, edit it and verify its original snapshot is immutable.
  await page.selectOption('#preset','saved-1');await good();assert.equal(await page.locator('#mode-interval').isChecked(),true);
- await edit('input-Cab-minimum',5);await good();assert.deepEqual((await paths()).slice(0,2),savedBefore);
- await page.click('[aria-label="Edit Wheat · Interval 1"]');await good();assert.equal(Number(await page.inputValue('#input-Cab-minimum')),0);
+ await edit('input-Cab-minimum',20);await good();assert.deepEqual((await paths()).slice(0,2),savedBefore);
+ await page.click('[aria-label="Edit Wheat · Interval 1"]');await good();assert.equal(Number(await page.inputValue('#input-Cab-minimum')),constraints.crops.wheat.Cab.lower);
+ // Crop pigment presets no longer allow zero; custom sensitivity mode still does.
+ await edit('input-Cab-minimum',0);assert.equal(await page.locator('#error').isVisible(),true);assert.equal(await page.locator('#save').isDisabled(),true);
+ await edit('input-Cab-minimum',constraints.crops.wheat.Cab.lower);await good();
  await edit('input-Cab-minimum',40);await edit('input-Cab-maximum',30);
  assert.match(await page.locator('#error').innerText(),/minimum must be/);assert.equal(await page.locator('#save').isDisabled(),true);assert.equal(await page.locator('#export-csv').isDisabled(),true);assert.equal(await page.locator('#export-svg').isDisabled(),true);
  await edit('input-Cab-maximum',50);await good();
  await edit('input-N-minimum','');assert.equal(await page.locator('#error').isVisible(),true);await edit('input-N-minimum',1);await good();
  await edit('input-Cprot-maximum',0.009);assert.equal(await page.locator('#error').isVisible(),true);await page.click('#reset');await good();
  // Mode changes preserve each editor's values; saved pairs survive crop changes.
- await edit('input-Cab-minimum',7);await page.check('#mode-absolute');await edit('input-Cab',61);await page.check('#mode-interval');await good();assert.equal(Number(await page.inputValue('#input-Cab-minimum')),7);await page.check('#mode-absolute');await good();assert.equal(Number(await page.inputValue('#input-Cab')),61);
+ await edit('input-Cab-minimum',21);await page.check('#mode-absolute');await edit('input-Cab',61);await page.check('#mode-interval');await good();assert.equal(Number(await page.inputValue('#input-Cab-minimum')),21);await page.check('#mode-absolute');await good();assert.equal(Number(await page.inputValue('#input-Cab')),61);
  for(const crop of ['maize','citrus','grapevine','soybean','custom']){await page.selectOption('#preset',crop);await good();assert.deepEqual((await paths()).slice(0,2),savedBefore);}
  await page.check('#show-t');await page.check('#show-a');await good();assert.equal((await paths()).length,9);
  await page.selectOption('#region','swir');await page.selectOption('#scale','fraction');await good();assert.match(await page.locator('#plot').textContent(),/Optical fraction \(0–1\)/);
