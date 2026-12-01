@@ -3,39 +3,116 @@
 (() => {
  const $=id=>document.getElementById(id), defs=ProspectModel.definitions;
  const meta=JSON.parse($('metadata').textContent);
+ const constraints=JSON.parse($('crop-constraints').textContent);
+ const crops=constraints.crops;
+ const cropLabels={maize:'Maize',wheat:'Wheat',citrus:'Citrus',grapevine:'Grapevine',soybean:'Soybean'};
+ const cropName=key=>cropLabels[key]||key.charAt(0).toUpperCase()+key.slice(1);
+ const constraintKey=key=>key==='N'?'Nstruct':key;
+ // Only the browser exploration domain expands to include the imported priors.
+ // The model equations, coefficient table and Python API remain unchanged.
+ for(const def of defs) for(const crop of Object.values(crops)) {
+   const bound=crop[constraintKey(def.key)];
+   if(!bound || !Number.isFinite(bound.lower) || !Number.isFinite(bound.upper) || bound.lower>bound.upper || bound.lower<(def.key==='N'?1:0))
+     throw new Error('Invalid crop constraint: '+def.key);
+   def.min=Math.min(def.min,bound.lower);def.max=Math.max(def.max,bound.upper);
+ }
  const model=ProspectModel.create(JSON.parse($('optical-data').textContent));
  const ranges={full:[400,2500],vis:[400,700],nir:[700,1300],swir:[1300,2500]};
  const outputs=[['reflectance','r','#087e66','Reflectance'],['transmittance','t','#3c6eb7','Transmittance'],['absorptance','a','#b86a21','Absorptance']];
  const colors=['#436bc0','#cc6634','#9560b4','#bc4475','#547b27','#9c7734','#26878f','#606775'];
+ const liveColors=['#087e66','#a46114'];
  const lineStyles={reflectance:'',transmittance:'10 5',absorptance:'2 5'};
- let p={...ProspectModel.defaults}, spectrum, saved=[], nextId=1, valid=true, pending=0, timer;
+ const clone=value=>JSON.parse(JSON.stringify(value));
+ const labelOf=d=>d.crop==='custom'?'Custom':cropName(d.crop);
+ function limits(def,crop=draft.crop){const b=crops[crop]?.[constraintKey(def.key)];return b?[b.lower,b.upper]:[def.min,def.max];}
+ function newDraft(crop,mode=crop==='custom'?'absolute':'interval') {
+   const minimum={},maximum={},absolute={};
+   defs.forEach(d=>{const [lo,hi]=limits(d,crop);minimum[d.key]=lo;maximum[d.key]=hi;absolute[d.key]=crop==='custom'?ProspectModel.defaults[d.key]:Number(((lo+hi)/2).toPrecision(12));});
+   return {crop,mode,values:{absolute,minimum,maximum}};
+ }
+ let draft=newDraft('custom'),live=[],saved=[],nextId=1,valid=true,pending=0,timer;
  const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
  const fmt=(n,d=2)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
  const toast=message=>{clearTimeout(timer);$('toast').textContent=message;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3200);};
+ const endpoints=()=>draft.mode==='interval'?['minimum','maximum']:['absolute'];
+ const savedCount=()=>saved.reduce((n,s)=>n+s.curves.length,0);
+ const allCurves=()=>[...live,...saved.flatMap(s=>s.curves)];
+ const inputId=(key,endpoint)=>'input-'+key+(endpoint==='absolute'?'':'-'+endpoint);
+ const rangeId=(key,endpoint)=>'range-'+key+(endpoint==='absolute'?'':'-'+endpoint);
+ const endpointName=endpoint=>({absolute:'Value',minimum:'Minimum',maximum:'Maximum'}[endpoint]);
  function error(message='') {
-   valid=!message; $('error').textContent=message; $('error').hidden=!message;
-   ['save','export-csv','export-svg'].forEach(id=>$(id).disabled=!!message || (id==='save'&&saved.length>=8));
+   valid=!message;$('error').textContent=message;$('error').hidden=!message;
+   ['save','export-csv','export-svg'].forEach(id=>$(id).disabled=!!message || (id==='save'&&savedCount()+endpoints().length>8));
    $('plot').style.opacity=message?'.35':'1';
  }
- let lastGroup='';
- defs.forEach(def=>{
-   if(def.group!==lastGroup) { const group=document.createElement('div');group.className='group-label';group.textContent=def.group;$('controls').append(group);lastGroup=def.group; }
-   const row=document.createElement('div');row.className='control';
-   row.innerHTML=`<div class="control-head"><label for="input-${def.key}">${def.name}<span class="symbol">${def.key}</span></label><div class="numeric"><input id="input-${def.key}" type="number" min="${def.min}" max="${def.max}" step="any" aria-describedby="hint-${def.key} unit-${def.key}" value="${p[def.key]}"><span class="unit" id="unit-${def.key}">${def.unit}</span></div></div><input type="range" id="range-${def.key}" min="${def.min}" max="${def.max}" step="${def.step}" value="${p[def.key]}" aria-label="${def.name} (${def.unit})"><p class="hint" id="hint-${def.key}">${def.hint}</p>`;
-   $('controls').append(row);
-   $('input-'+def.key).addEventListener('input',()=>schedule());
-   $('range-'+def.key).addEventListener('input',event=>{$('input-'+def.key).value=Number(event.target.value).toFixed(def.digits);schedule();});
- });
+ function populatePresets(selectedValue=$('preset').value||draft.crop) {
+   const select=$('preset');select.replaceChildren();
+   const option=(parent,value,label)=>{const el=document.createElement('option');el.value=value;el.textContent=label;parent.append(el);};
+   option(select,'custom','Custom spectrum');
+   const cropGroup=document.createElement('optgroup');cropGroup.label='Crop presets';
+   Object.keys(crops).forEach(key=>option(cropGroup,key,cropName(key)));select.append(cropGroup);
+   if(saved.length){const group=document.createElement('optgroup');group.label='Saved scenarios';saved.forEach(s=>option(group,'saved-'+s.id,s.name));select.append(group);}
+   select.value=selectedValue;
+   if(!select.value)select.value=draft.crop;
+ }
+ function renderControls() {
+   $('controls').replaceChildren();let lastGroup='';
+   $('mode-absolute').checked=draft.mode==='absolute';$('mode-interval').checked=draft.mode==='interval';
+   $('mode-note').textContent=draft.mode==='interval'?'Two curves: all minimum inputs and all maximum inputs. These are scenarios, not a spectral envelope.':'One editable spectrum. Crop starting values are the midpoints of their priors.';
+   defs.forEach(def=>{
+     if(def.group!==lastGroup){const group=document.createElement('div');group.className='group-label';group.textContent=def.group;$('controls').append(group);lastGroup=def.group;}
+     const [lo,hi]=limits(def),row=document.createElement('div');row.className='control';
+     const fields=endpoints().map(endpoint=>{
+       const id=inputId(def.key,endpoint),range=rangeId(def.key,endpoint),name=endpointName(endpoint),value=draft.values[endpoint][def.key];
+       return `<div class="trait-field"><label for="${id}">${name}</label><input id="${id}" type="number" min="${lo}" max="${hi}" step="any" aria-label="${def.key} ${name.toLowerCase()}" aria-describedby="name-${def.key} hint-${def.key} unit-${def.key}" value="${value}"><input type="range" id="${range}" min="${lo}" max="${hi}" step="any" value="${value}" aria-label="${def.key} ${name.toLowerCase()} slider" ${lo===hi?'disabled':''}></div>`;
+     }).join('');
+     row.innerHTML=`<div class="control-heading"><div><div class="trait-symbol">${def.key}</div><span class="trait-name" id="name-${def.key}">${def.key==='Cw'?'Water · equivalent water thickness':def.name}</span></div><span class="unit" id="unit-${def.key}">${def.unit}</span></div><div class="trait-fields ${draft.mode}">${fields}</div><p class="hint" id="hint-${def.key}">${def.hint}</p>`;
+     $('controls').append(row);
+     endpoints().forEach(endpoint=>{
+       $(inputId(def.key,endpoint)).addEventListener('input',schedule);
+       $(rangeId(def.key,endpoint)).addEventListener('input',event=>{$(inputId(def.key,endpoint)).value=Number(Number(event.target.value).toPrecision(10));schedule();});
+     });
+   });
+   const crop=crops[draft.crop];
+   $('preset-info').textContent=crop?`${crop.species} · ${constraints.version}. Editable simulation priors; not measured or physiological crop limits.`:'Custom spectrum · no assigned species. Set your own values within the exploration ranges.';
+   $('crop-evidence').hidden=!crop;
+   $('crop-evidence-content').replaceChildren();
+   if(crop){
+     const note=document.createElement('p');note.textContent='N maps to Nstruct in the JSON. Protein and CBC bounds are derived. Joint LMA/nitrogen restrictions are not enforced when combining marginal bounds. The two corner spectra do not define every possible leaf in the interval.';
+     const list=document.createElement('ul');
+     defs.forEach(d=>{const b=crop[constraintKey(d.key)],item=document.createElement('li');item.textContent=`${d.key}: ${b.lower}–${b.upper} ${d.unit}. ${b.evidence_type.replaceAll('_',' ')}. ${b.evidence} `;
+       (b.references||[]).forEach((url,i)=>{if(!/^https?:\/\//.test(url))return;const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener';link.textContent=`[${i+1}] `;item.append(link);});list.append(item);});
+     $('crop-evidence-content').append(note,list);
+   }
+ }
  function schedule(){cancelAnimationFrame(pending);pending=requestAnimationFrame(calculate);}
  function calculate() {
+   cancelAnimationFrame(pending);
    try {
-     const candidate=Object.fromEntries(defs.map(d=>[d.key,$('input-'+d.key).valueAsNumber]));
-     const computed=model.run(candidate); p=candidate; spectrum=computed;
-     defs.forEach(d=>$('range-'+d.key).value=p[d.key]);error();
-     render();
+     const candidates=endpoints().map(endpoint=>({endpoint,parameters:Object.fromEntries(defs.map(d=>[d.key,$(inputId(d.key,endpoint)).valueAsNumber]))}));
+     defs.forEach(d=>endpoints().forEach(e=>$(inputId(d.key,e)).removeAttribute('aria-invalid')));
+     for(const c of candidates) for(const d of defs){
+       const v=c.parameters[d.key],[lo,hi]=limits(d);
+       if(!Number.isFinite(v)||v<lo||v>hi){$(inputId(d.key,c.endpoint)).setAttribute('aria-invalid','true');throw new Error(`${d.key} ${endpointName(c.endpoint).toLowerCase()}: enter a value between ${lo} and ${hi} ${d.unit}.`);}
+     }
+     if(draft.mode==='interval')for(const d of defs)if(candidates[0].parameters[d.key]>candidates[1].parameters[d.key]){
+       $(inputId(d.key,'minimum')).setAttribute('aria-invalid','true');$(inputId(d.key,'maximum')).setAttribute('aria-invalid','true');throw new Error(`${d.key}: minimum must be less than or equal to maximum.`);
+     }
+     const computed=candidates.map((c,i)=>({...c,crop:draft.crop,mode:draft.mode,name:labelOf(draft)+(draft.mode==='interval'?(i===0?' · Min inputs':' · Max inputs'):' · Current'),color:liveColors[i],spectrum:model.run(c.parameters)}));
+     candidates.forEach(c=>{draft.values[c.endpoint]={...c.parameters};defs.forEach(d=>$(rangeId(d.key,c.endpoint)).value=c.parameters[d.key]);});
+     live=computed;error();render();
    }catch(e){error(e.message+' The faded plot retains the last valid calculation.');}
  }
- function setInputs(parameters){defs.forEach(d=>{$('input-'+d.key).value=parameters[d.key];$('range-'+d.key).value=parameters[d.key];});calculate();}
+ function applyDraft(value,selectedValue=value.crop){draft=clone(value);populatePresets(selectedValue);renderControls();calculate();}
+ $('preset').addEventListener('change',event=>{
+   const value=event.target.value;
+   if(value.startsWith('saved-')){const scenario=saved.find(s=>'saved-'+s.id===value);if(scenario)applyDraft(scenario.draft,value);}
+   else applyDraft(newDraft(value));
+ });
+ ['absolute','interval'].forEach(mode=>$('mode-'+mode).addEventListener('change',()=>{
+   if(!$('mode-'+mode).checked)return;
+   draft.mode=mode;populatePresets(draft.crop);renderControls();calculate();
+ }));
  function selected(){return outputs.filter(o=>$('show-'+o[1]).checked);}
  function render(){drawPlot();readout();legend();}
  function drawPlot(){
@@ -54,16 +131,21 @@
    svg+=`<text x="22" y="200" transform="rotate(-90 22 200)" text-anchor="middle" font-size="14" fill="#52685f">${percent?'Optical fraction (%)':'Optical fraction (0–1)'}</text><text x="524" y="418" text-anchor="middle" font-size="14" fill="#52685f">Wavelength (nm)</text>`;
    function path(s,key){let d='';for(let i=low-400;i<=high-400;i++){d+=(i===low-400?'M':'L')+x(i+400).toFixed(2)+','+y(s[key][i]).toFixed(3);}return d;}
    svg+='<g clip-path="url(#plot-clip)">';
-   saved.forEach(scenario=>selected().forEach(([key])=>{svg+=`<path d="${path(scenario.spectrum,key)}" fill="none" stroke="${scenario.color}" stroke-width="2" stroke-opacity=".9" stroke-dasharray="${lineStyles[key]}"/>`;}));
-   selected().forEach(([key])=>{svg+=`<path d="${path(spectrum,key)}" fill="none" stroke="#087e66" stroke-width="2.8" stroke-dasharray="${lineStyles[key]}" stroke-linejoin="round"/>`;});
+   saved.flatMap(s=>s.curves).forEach(scenario=>selected().forEach(([key])=>{svg+=`<path d="${path(scenario.spectrum,key)}" fill="none" stroke="${scenario.color}" stroke-width="2" stroke-opacity=".9" stroke-dasharray="${lineStyles[key]}"/>`;}));
+   live.forEach(scenario=>selected().forEach(([key])=>{svg+=`<path d="${path(scenario.spectrum,key)}" fill="none" stroke="${scenario.color}" stroke-width="2.8" stroke-dasharray="${lineStyles[key]}" stroke-linejoin="round"/>`;}));
    svg+='<line id="cursor" x1="0" x2="0" y1="46" y2="360" stroke="#4c6357" stroke-dasharray="3 5" stroke-width="1"/></g>';
    $('plot').innerHTML=svg;
  }
  function readout(){
-   const wl=Number($('wavelength').value), index=wl-400, percent=$('scale').value==='percent';
+   if(!live.length)return;
+   const wl=Number($('wavelength').value),index=wl-400,percent=$('scale').value==='percent';
+   const value=s=>key=>percent?fmt(s.spectrum[key][index]*100,2)+' %':fmt(s.spectrum[key][index],4);
    outputs.forEach(([key,short])=>{
-     $('read-'+short).textContent=percent?fmt(spectrum[key][index]*100,2)+' %':fmt(spectrum[key][index],4);
-     $('delta-'+short).textContent=saved.length?`Δ ${fmt((spectrum[key][index]-saved[0].spectrum[key][index])*(percent?100:1),percent?2:4)} ${percent?'pp':'fraction'} vs. ${saved[0].name}`:'';
+     const target=$('read-'+short);target.parentElement.classList.toggle('interval',live.length===2);
+     if(live.length===2)target.innerHTML=live.map((s,i)=>`<span class="endpoint-value" style="color:${s.color}"><small>${i===0?'Min inputs':'Max inputs'}</small> ${value(s)(key)}</span>`).join('');
+     else target.textContent=value(live[0])(key);
+     const first=saved[0]?.curves[0];
+     $('delta-'+short).textContent=live.length===1&&first?`Δ ${fmt((live[0].spectrum[key][index]-first.spectrum[key][index])*(percent?100:1),percent?2:4)} ${percent?'pp':'fraction'} vs. ${first.name}`:'';
    });
    const [low,high]=ranges[$('region').value],pos=72+(wl-low)/(high-low)*904;
    const cursor=$('cursor');if(cursor){cursor.setAttribute('x1',pos);cursor.setAttribute('x2',pos);cursor.style.display=wl<low||wl>high?'none':'';}
@@ -76,50 +158,52 @@
  ['region','scale'].forEach(id=>$(id).addEventListener('change',render));
  function legend(){
    $('curve-legend').replaceChildren();
-   [{name:'Current',color:'#087e66',parameters:p},...saved].forEach((s,i)=>{
-     const chip=document.createElement('div');chip.className='curve-chip'+(i===0?' live':'');chip.style.setProperty('--curve-color',s.color);
-     chip.title=defs.map(d=>d.name+': '+s.parameters[d.key]+' '+d.unit).join(' · ');
-     const swatch=document.createElement('span');swatch.className='chip-line';
-     const label=document.createElement('span');label.textContent=s.name;
-     chip.append(swatch,label);
-     if(i===0){const note=document.createElement('small');note.textContent='editing';chip.append(note);}
-     else {const remove=document.createElement('button');remove.textContent='×';remove.title='Remove '+s.name;remove.setAttribute('aria-label','Remove '+s.name);remove.onclick=()=>{saved.splice(i-1,1);render();};chip.append(remove);}
-     $('curve-legend').append(chip);
+   const swatch=color=>{const el=document.createElement('span');el.className='chip-line';el.style.background=color;return el;};
+   live.forEach(s=>{const chip=document.createElement('div');chip.className='curve-chip live';chip.title=defs.map(d=>d.key+'='+s.parameters[d.key]+' '+d.unit).join(' · ');const label=document.createElement('span');label.textContent=s.name;const note=document.createElement('small');note.textContent='editing';chip.append(swatch(s.color),label,note);$('curve-legend').append(chip);});
+   saved.forEach(s=>{
+     const chip=document.createElement('div');chip.className='curve-chip';
+     const label=document.createElement('span');label.textContent=s.name;chip.append(label);
+     s.curves.forEach(c=>{chip.append(swatch(c.color));if(s.curves.length===2){const endpoint=document.createElement('span');endpoint.className='endpoint-label';endpoint.textContent=c.endpoint==='minimum'?'min':'max';chip.append(endpoint);}});
+     const edit=document.createElement('button');edit.className='edit-scenario';edit.textContent='Edit';edit.setAttribute('aria-label','Edit '+s.name);edit.onclick=()=>applyDraft(s.draft,'saved-'+s.id);
+     const remove=document.createElement('button');remove.textContent='×';remove.title='Remove '+s.name;remove.setAttribute('aria-label','Remove '+s.name);remove.onclick=()=>{saved=saved.filter(item=>item.id!==s.id);populatePresets();render();};chip.append(edit,remove);$('curve-legend').append(chip);
    });
-   $('save').disabled=saved.length>=8||!valid;
-   $('compare-status').textContent=saved.length>=8?'Eight spectra saved. Remove one or reset the plot to continue.':saved.length?`${saved.length} ${saved.length===1?'spectrum saved':'spectra saved'}. Change the traits: the green spectrum remains editable.`:'Save this spectrum, then adjust the traits to create the next one.';
+   const count=savedCount(),needed=endpoints().length;
+   $('save').textContent=needed===2?'Save spectra':'Save spectrum';
+   $('save').disabled=count+needed>8||!valid;
+   $('compare-status').textContent=count+needed>8?`${count} / 8 spectra saved. Remove a saved scenario to save ${needed===2?'both interval curves':'another spectrum'}.`:`${count} / 8 spectra saved. ${needed===2?'Save both curves together, then switch to an absolute value or another crop.':'Save this curve, then choose another crop or change the values.'}`;
  }
  $('save').onclick=()=>{
-   if(!valid||saved.length>=8)return;
-   const color=colors.find(c=>!saved.some(s=>s.color===c));
-   const name='Spectrum '+nextId++;
-   saved.push({name,color,parameters:{...p},spectrum});render();
-   toast(name+' saved. Change a trait to draw the next spectrum.');
+   calculate();if(!valid||savedCount()+live.length>8)return;
+   const id=nextId++,name=labelOf(draft)+' · '+(draft.mode==='interval'?'Interval':'Absolute')+' '+id;
+   const used=saved.flatMap(s=>s.curves.map(c=>c.color));
+   const curves=live.map(c=>{const color=colors.find(value=>!used.includes(value));used.push(color);return {...c,name:name+(c.endpoint==='absolute'?'':c.endpoint==='minimum'?' · Min inputs':' · Max inputs'),color,parameters:{...c.parameters}};});
+   saved.push({id,name,draft:clone(draft),curves});populatePresets();render();
+   toast(name+' saved. Its curves remain fixed while you edit.');
  };
- $('reset').onclick=()=>{setInputs(ProspectModel.defaults);toast('Default traits restored. Saved spectra are retained.');};
- $('reset-plot').onclick=()=>{saved=[];nextId=1;$('region').value='full';setInputs(ProspectModel.defaults);toast('Plot reset. You can start a new comparison.');};
+ $('reset').onclick=()=>{applyDraft(newDraft(draft.crop,draft.mode));toast('Preset traits restored. Saved spectra are retained.');};
+ $('reset-plot').onclick=()=>{saved=[];nextId=1;$('region').value='full';applyDraft(newDraft('custom'));toast('Plot reset. You can start a new comparison.');};
  function download(content,mime,name){const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
  function date(){return new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);}
  const csvCell=v=>'"'+String(v).replace(/"/g,'""')+'"';
  $('export-csv').onclick=()=>{
-   if(!valid)return;
-   const header=['scenario','wavelength_nm','reflectance_fraction','transmittance_fraction','absorptance_fraction',...defs.map(d=>d.key+'_'+meta.units[d.key]),'alpha_deg','model','coefficient_sha256'];
+   calculate();if(!valid)return;
+   const header=['scenario','wavelength_nm','reflectance_fraction','transmittance_fraction','absorptance_fraction',...defs.map(d=>d.key+'_'+meta.units[d.key]),'alpha_deg','model','coefficient_sha256','crop','mode','endpoint','constraints_version','constraints_sha256'];
    const lines=[header.map(csvCell).join(',')];
-   [{name:'Current leaf',parameters:p,spectrum},...saved].forEach(s=>s.spectrum.wavelength_nm.forEach((wl,i)=>lines.push([s.name,wl,...outputs.map(([key])=>s.spectrum[key][i]),...defs.map(d=>s.parameters[d.key]),40,'PROSPECT-PRO',meta.coefficient_sha256].map(csvCell).join(','))));
+   allCurves().forEach(s=>s.spectrum.wavelength_nm.forEach((wl,i)=>lines.push([s.name,wl,...outputs.map(([key])=>s.spectrum[key][i]),...defs.map(d=>s.parameters[d.key]),40,'PROSPECT-PRO',meta.coefficient_sha256,s.crop,s.mode,s.endpoint,meta.constraints_version,meta.constraints_sha256].map(csvCell).join(','))));
    download('\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8','prospect-pro_'+date()+'.csv');toast('CSV exported: all wavelengths and all three outputs, as fractions.');
  };
  $('export-svg').onclick=()=>{
-   if(!valid)return;
-   const items=[{name:'Current leaf',parameters:p},...saved],base=$('plot').innerHTML;
+   calculate();if(!valid)return;
+   const items=allCurves(),base=$('plot').innerHTML;
    const extra=110+items.length*82,height=435+extra;
    let labels=`<line x1="72" x2="976" y1="441" y2="441" stroke="#dbe5e1"/><text x="72" y="468" fill="#172f2e" font-size="17" font-weight="bold">PROSPECT-PRO · Simulated spectra</text>`;
    let lx=72;selected().forEach(([key,,,name])=>{labels+=`<line x1="${lx}" x2="${lx+22}" y1="491" y2="491" stroke="#506a60" stroke-width="2" stroke-dasharray="${lineStyles[key]}"/><text x="${lx+30}" y="496" font-size="14" fill="#172f2e">${name}</text>`;lx+=240;});
    items.forEach((s,i)=>{const yy=525+i*82;labels+=`<line x1="72" x2="102" y1="${yy-5}" y2="${yy-5}" stroke="${s.color||'#087e66'}" stroke-width="3"/><text x="112" y="${yy}" font-size="14" fill="#172f2e">${esc(s.name)}</text>`;[defs.slice(0,4),defs.slice(4)].forEach((group,line)=>{labels+=`<text x="72" y="${yy+21+line*20}" font-size="13" fill="#536a69">${esc(group.map(d=>d.key+'='+s.parameters[d.key]+' '+d.unit).join(' · '))}</text>`;});});
    labels+=`<text x="72" y="${height-14}" font-size="12" fill="#536a69">α = 40° · 1 nm step · Leaf simulation · ${esc(meta.created)} · Coefficients: ${meta.coefficient_sha256.slice(0,16)}…</text>`;
-   const exported=`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${height}" viewBox="0 0 1000 ${height}" font-family="Arial,sans-serif"><metadata>${esc(JSON.stringify({provenance:meta,scenarios:items.map(s=>({name:s.name,parameters:s.parameters}))}))}</metadata><rect width="1000" height="${height}" fill="white"/>${base}${labels}</svg>`;
+   const exported=`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${height}" viewBox="0 0 1000 ${height}" font-family="Arial,sans-serif"><metadata>${esc(JSON.stringify({provenance:meta,scenarios:items.map(s=>({name:s.name,crop:s.crop,mode:s.mode,endpoint:s.endpoint,parameters:s.parameters}))}))}</metadata><rect width="1000" height="${height}" fill="white"/>${base}${labels}</svg>`;
    download(exported,'image/svg+xml;charset=utf-8','prospect-pro_plot_'+date()+'.svg');
  };
- $('provenance').textContent=`Interface ${meta.interface_version} · ${meta.created}\nCoefficients SHA-256: ${meta.coefficient_sha256}\nPython SHA-256: ${meta.python_reference_sha256}`;
+ $('provenance').textContent=`Interface ${meta.interface_version} · ${meta.created}\nCoefficients SHA-256: ${meta.coefficient_sha256}\nPython SHA-256: ${meta.python_reference_sha256}\nCrop constraints: ${meta.constraints_version}\nConstraints SHA-256: ${meta.constraints_sha256}`;
  $('provenance').style.whiteSpace='pre-line';
- calculate();
+ applyDraft(draft);
 })();

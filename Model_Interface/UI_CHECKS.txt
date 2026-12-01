@@ -1,34 +1,50 @@
 PROSPECT-PRO spectral explorer — interface checks
-Release: 1.1.0, 2026-12-01
+Release: 1.2.0, 2026-12-02
 
-Checked in the Codex integrated browser, served over HTTP on loopback:
-- English page title, headings, labels, hints, legends, units and source links.
-- Default spectrum loads at 400–2500 nm, with no observed console errors.
-- Saved spectra with Cab=40 and Cab=80; editable spectrum changed to Cab=20,
-  then Cab=60. All six saved R/T/A SVG paths remained unchanged while the
-  three current paths changed. Each spectrum retained its own color.
-- Reflectance, transmittance and absorptance display with distinct line styles.
-- Removing Spectrum 1 updates differences to identify Spectrum 2 by name.
-- SWIR selection and fraction units update the axes and numeric readout.
-- Cprot=0.006 triggers an English warning, fades the last valid plot and
-  disables saving and both exports.
-- Reset plot clears saved spectra, restores Cab=40 and the other defaults,
-  and restores the full spectral range. Output checkboxes and scale remain
-  independent settings.
-- Visual review of the desktop interface and the nine existing teaching
-  illustrations: public-facing text is in English.
+Reproduced with verify_interface.cjs in Chrome 147.0.7727.55 on Linux.
+Opened the generated index.html through file:// with networking disabled.
+No page errors or external network requests were observed.
 
-Export serializers checked with a simulated DOM using the release app.js:
-- CSV: 4202 rows for two complete spectra, English scenario names, 400–2500 nm
-  per spectrum, all three outputs as fractions, and R+T+A=1 within 1e-14.
-- SVG: valid XML, English title and output labels, axes and provenance.
-- These serializer checks do not claim native-download coverage across browsers.
+Checked:
+- PROSPECT abbreviations appear above the trait meanings, retaining groups.
+- Custom spectrum plus all five imported crop presets are available.
+- All 80 imported minimum/maximum values reach the numeric fields exactly,
+  including protein bounds above 0.005 and very small nonzero values.
+- Each crop opens with two curves; absolute mode initializes at midpoints.
+- Fixed citrus bounds have equal fields and disabled sliders.
+- Save a wheat interval, switch to absolute mode, adjust Cab by number and
+  slider: both saved paths and colors remain byte-for-byte unchanged.
+- Restore saved pairs from the selector or Edit button. Editing the restored
+  copy does not mutate the saved scenario. Changing crops preserves saved paths.
+- Mode switching preserves the independent interval and absolute editors.
+- Missing values, out-of-prior values and reversed intervals block saving and
+  both exports; the last valid plot fades. Correcting values restores operation.
+- Seven saved single curves cannot partially save an interval. Removing one
+  makes room for both; capacity is eight saved spectra.
+- Reset traits keeps comparisons. Reset plot clears them, restores custom
+  absolute values and the full spectral region, preserving output/scale settings.
+- R/T/A visibility, SWIR and fraction units remain functional.
+- Desktop 1440 px, tablet 900 px and mobile 390 px: no page-wide horizontal
+  overflow. The plot retains its existing internal horizontal scroll on mobile.
+  Desktop interval/comparison and mobile screenshots were visually inspected.
 
-Numerical checks are recorded in validation.json and reproduced by verify.py.
+Native browser downloads checked:
+- CSV: 6303 rows for one live wheat curve and two saved interval curves,
+  2101 wavelengths per curve; all R/T/A values sum to one within 1e-14.
+  Exact input values, crop, mode, endpoint and constraint version/checksum persist.
+- SVG: valid XML, three plotted paths, matching three-scenario metadata,
+  names, input values, crop/mode/endpoint and provenance.
+
+Numerical checks in verify.py:
+- 152 cases, including 15 imported crop corner/midpoint cases.
+- 958056 spectral values compared with the unchanged Python implementation.
+- Maximum absolute discrepancy below 3.36e-10 (tolerance 1e-9).
+- 500 exponential-integral checks and 40 invalid-input rejections.
+- Embedded constraints equal the source JSON and match the provenance checksum.
 
 Limits:
-- Direct file:// navigation/double-click opening was not tested in the integrated
-  browser. Static inspection confirms that model code, styles, coefficients and
-  license are embedded, with no required fetch/import/CDN network dependency.
-- Not every browser or screen size has been tested.
+- Browser checks cover one Chrome version, not every browser or device.
+- Saved spectra last for the open page session; CSV/SVG downloads persist them.
+- The two corner spectra are not a spectral envelope or an assertion of joint
+  biological plausibility. The original JSON evidence and limitations are kept.
 - Numerical equivalence is not experimental validation against measured leaves.

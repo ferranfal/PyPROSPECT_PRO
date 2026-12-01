@@ -2,9 +2,10 @@
   "passed": true,
   "date": "2026-12-01",
   "reference": "../prospect.py",
-  "cases": 137,
+  "cases": 152,
+  "crop_cases": 15,
   "bands_per_case": 2101,
-  "spectral_values_compared": 863511,
+  "spectral_values_compared": 958056,
   "seed": 20261130,
   "max_absolute_error": {
     "reflectance": 3.354751476614126e-10,
@@ -23,9 +24,9 @@
   "e1_max_relative_error": 1.0444750195690324e-14,
   "invalid_inputs_rejected": 40,
   "provenance": {
-    "interface_version": "1.1.0",
+    "interface_version": "1.2.0",
     "model": "PROSPECT-PRO",
-    "created": "2026-12-01",
+    "created": "2026-12-02",
     "coefficient_file": "../dataSpec_PRO.txt",
     "coefficient_sha256": "cb2da8cef652ef90e666aef302689936d4ddf817c7908484a3fd06e1467fd3a5",
     "python_reference": "../prospect.py",
@@ -49,6 +50,9 @@
       "Cprot": "g/cm2",
       "Ccbc": "g/cm2"
     },
+    "constraints_file": "constraints.json",
+    "constraints_version": "2026-12-01.v1",
+    "constraints_sha256": "c290e027e10a6c50072540c20b0a7b08b444f645b5489cc0c32de6f8edc57e65",
     "optical_output_unit": "fraction",
     "output_kind": "simulated",
     "references": [

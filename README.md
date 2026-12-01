@@ -10,7 +10,8 @@ PyPROSPECT PRO contains a Python implementation of PROSPECT-PRO and an independe
 
 Open the [public website](https://ferranfal.github.io/PyPROSPECT_PRO/), or download [Model_Interface/index.html](https://github.com/ferranfal/PyPROSPECT_PRO/raw/refs/heads/main/Model_Interface/index.html) and open it in a current desktop browser. The HTML embeds the model, optical coefficients, styles, and GPL license, so the downloaded file also works offline. Reference and source-code links require Internet access.
 
-- Adjust eight leaf parameters and see the spectrum update immediately.
+- Adjust eight leaf parameters and see the spectrum update immediately; choose custom inputs or maize, wheat, citrus, grapevine and soybean priors.
+- Switch between one absolute-value curve and two interval corner curves; save and reload scenarios for comparison.
 - Save up to eight spectra and compare them with the current editable spectrum.
 - Switch between reflectance, transmittance, and absorptance; inspect visible, NIR, or SWIR regions.
 - Read values at a selected wavelength and export all spectra to CSV or the plot to SVG.
@@ -70,7 +71,7 @@ The example above returns 10,000 rows and 2109 columns. Calculations use float64
 | `Ant` | Anthocyanins | µg/cm² | 0–40 |
 | `Cbrown` | Brown pigment absorption parameter | Arbitrary units | 0–1 |
 | `Cw` | Equivalent water thickness | cm | 0–0.06 |
-| `Cprot` | Proteins | g/cm² | 0–0.005 |
+| `Cprot` | Proteins | g/cm² | 0–0.006645 |
 | `Ccbc` | Other carbon-based constituents | g/cm² | 0–0.03 |
 
 `N` describes structure, not chemical nitrogen. Protein content is not inferred from nitrogen. Total dry matter is `Cprot + Ccbc`; it is not added as a second absorption term. Outputs are simulated leaf-scale hemispherical fractions with effective input-angle limit α = 40°. They do not represent a canopy or an ASD leaf-clip observation. Changing water alone does not reproduce every effect of leaf drying. A 1 nm sampling step is not an instrument's optical resolution.
@@ -87,7 +88,7 @@ python Model_Interface/verify.py
 
 The build uses only Python's standard library. Verification also needs NumPy, SciPy, pandas, and Node.js (20 or later); use `--node /path/to/node` if it is not on your PATH. Both scripts resolve the model relative to their location and accept `--model-root PATH` for an explicit alternative. No doctoral repository, private data, or local storage configuration is needed.
 
-Verification compares the JavaScript and Python implementations across 137 cases, 2101 wavelengths, and three outputs (863,511 values), checks energy conservation and invalid browser inputs, and compares 500 exponential-integral values with SciPy. See [validation.json](Model_Interface/validation.json) for the numerical results and [UI_CHECKS.txt](Model_Interface/UI_CHECKS.txt) for browser checks and their limits. Agreement between implementations is not experimental validation against measured leaves.
+Verification compares the JavaScript and Python implementations across 152 cases, 2101 wavelengths, and three outputs (958,056 values), including 15 crop corner/midpoint cases, checks energy conservation and invalid browser inputs, and compares 500 exponential-integral values with SciPy. See [validation.json](Model_Interface/validation.json) for the numerical results and [UI_CHECKS.txt](Model_Interface/UI_CHECKS.txt) for browser checks and their limits. Agreement between implementations is not experimental validation against measured leaves.
 
 Edit `interface.template.html`, `app.js`, and `model.js`, then rebuild; do not edit the generated `index.html` directly. The GitHub Actions workflow rebuilds and checks the explorer before publishing it on GitHub Pages. Pull requests run the same numerical checks without deploying. See [DEPLOYMENT.md](DEPLOYMENT.md) for setup and local preview.
 
