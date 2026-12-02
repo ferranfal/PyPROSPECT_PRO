@@ -1,5 +1,5 @@
 {
-  "interface_version": "1.2.1",
+  "interface_version": "1.3.0",
   "model": "PROSPECT-PRO",
   "created": "2026-12-02",
   "coefficient_file": "../dataSpec_PRO.txt",

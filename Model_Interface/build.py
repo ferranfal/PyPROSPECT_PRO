@@ -24,7 +24,7 @@ sha = lambda p: hashlib.sha256(p.read_bytes()).hexdigest()
 constraints_path = HERE/'constraints.json'
 constraints = json.loads(constraints_path.read_text())
 meta = {
-    'interface_version':'1.2.1', 'model':'PROSPECT-PRO', 'created':'2026-12-02',
+    'interface_version':'1.3.0', 'model':'PROSPECT-PRO', 'created':'2026-12-02',
     'coefficient_file':'../dataSpec_PRO.txt', 'coefficient_sha256':sha(root/'dataSpec_PRO.txt'),
     'python_reference':'../prospect.py', 'python_reference_sha256':sha(root/'prospect.py'),
     'javascript_sha256':sha(HERE/'model.js'), 'license':'GPL-3.0-only',

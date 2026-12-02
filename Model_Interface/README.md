@@ -9,9 +9,13 @@
 3. Switch to **Absolute value** for one editable curve. Crop starting values are interval midpoints. Switching modes retains your current values in each editor; choosing a crop again reloads its priors. **Custom spectrum** starts with the original illustrative values and also supports intervals.
 4. **Save spectra** saves the two interval curves together; **Save spectrum** saves the single current curve. Saved curves remain fixed when you edit values, switch modes or select another crop. For example, save a wheat interval, then select **Absolute value** and adjust its traits to compare against the saved pair.
 5. Save up to eight spectra (an interval occupies two slots). Use **Edit** or the **Saved scenarios** section of the selector to restore a saved scenario as an editable copy. Its saved curves stay unchanged. The × removes that saved scenario, including both curves of an interval.
-6. **Reset traits** reloads the current crop/custom preset in the current mode and retains saved comparisons. **Reset plot** clears all saved scenarios, restores the custom single-value example, and returns to 400–2500 nm.
-7. Select R/T/A outputs: color identifies the spectrum and line style identifies the output (R solid, T dashed, A dotted). Click the plot or enter a wavelength to inspect each live curve. Single-value differences are relative to the first remaining saved curve, identified by name.
+6. **Reset traits** reloads the current crop/custom preset in the current mode and retains saved comparisons. **Reset plot** clears saved scenarios and coefficient overlays, restores the custom single-value example, and returns to 400–2500 nm.
+7. Select R/T/A outputs: color identifies the spectrum and line style identifies the output (R solid, T dashed, A dotted). Hover or tap the plot to read every visible live/saved curve and absorption coefficient at that wavelength. You can also enter a wavelength or use its slider; **Values at … nm** provides the same full readout below the plot. Single-value differences are relative to the first remaining saved curve, identified by name.
 8. Download the spectra as CSV or the vector plot as SVG. Invalid, missing, out-of-prior or reversed bounds fade the last valid plot and block saving/exporting until corrected.
+
+Open **Absorption coefficients** below the **Leaf traits** heading to select chlorophyll a+b, carotenoids, anthocyanins, brown pigments, water, proteins or CBC. **All** selects/deselects the seven constituents; uncheck an individual item or use its legend × to hide it. These are continuous curves from the existing optical table and do not change with leaf parameters. You can hide all R/T/A outputs while coefficients are visible.
+
+Coefficients use the **right axis**, independently of the R/T/A percent/fraction selector. The default **Normalized to each peak** plots K divided by its own maximum over the full 400–2500 nm range, including when a spectral region is selected. This compares spectral shapes; it does not compare absolute absorption strengths. **Original coefficients** plots the original K values on a shared right axis. Units differ (cm²/µg for pigments, cm⁻¹ for water, cm²/g for protein/CBC, inverse arbitrary units for brown pigments), so only coefficients with the same unit have directly comparable magnitudes. Hover always reports the original K and its unit. K is a constituent absorption coefficient, not reflectance, leaf absorptance or logarithmic absorbance. The unused `SAC_LMA` column is not an extra PRO constituent.
 
 Saved spectra are lost when you close or reload the page; export them first if needed. The custom defaults are an illustrative example with no assigned species, not a measured leaf. Crop ranges are simulation priors, operational envelopes, generic fallbacks or derived constraints as recorded in the JSON; they are not established physiological limits or measured distributions. The two interval curves are **corner scenarios, not a spectral envelope**. They need not bracket every possible spectrum within the parameter intervals.
 
@@ -44,8 +48,8 @@ The model calculates leaf optics with hemispherical output and effective input-a
 
 ## Exports
 
-- **CSV:** one row per scenario and wavelength, with all three outputs as fractions, the eight parameters with units in the headers, α, the model name, the coefficient SHA-256, crop key, mode, endpoint, and constraints version/SHA-256. Both live interval curves and every saved curve are exported. Includes all 2101 wavelengths even if only one region or output is visible. Rows are not independent observations.
-- **SVG:** the selected view, axes, output legend, spectrum colors, parameters, and metadata.
+- **CSV:** one row per scenario and wavelength, with all three outputs as fractions, the eight parameters with units in the headers, α, the model name, the coefficient SHA-256, crop key, mode, endpoint, and constraints version/SHA-256. Both live interval curves and every saved curve are exported. Selected coefficients are appended as `K_<parameter>_<unit>` columns in their original units, repeated unchanged for each scenario. Includes all 2101 wavelengths even if only one region or output is visible. Rows are not independent observations.
+- **SVG:** the selected view, both axes when coefficients are visible, output/coefficient legends, spectrum colors, parameters, and metadata. Coefficient metadata includes source column, original unit, full-range peak, and display scale.
 
 ## Calculation and verification
 
@@ -68,7 +72,7 @@ Optional browser regression checks require the `playwright` Node package and an 
 node Model_Interface/verify_interface.cjs --browser /path/to/chrome --output /tmp/prospect-ui-checks
 ```
 
-The checks open the standalone file with networking disabled and exercise crop bounds, mode changes, saved snapshots, invalid inputs, native CSV/SVG downloads and responsive layouts. The output folder receives screenshots, exports and a JSON report. These optional browser tests are separate from the existing GitHub Actions numerical checks.
+The checks open the standalone file with networking disabled and exercise crop bounds, mode changes, saved snapshots, invalid inputs, native CSV/SVG downloads, coefficient selection/scales, hover values and responsive layouts. Exported coefficients are checked against the embedded table at every wavelength. Cursor checks include spectral-region endpoints and a horizontally scrolled mobile plot. The output folder receives screenshots, exports and a JSON report. These optional browser tests are separate from the existing GitHub Actions numerical checks.
 
 Maintenance files: `interface.template.html`, `app.js`, `model.js`, `build.py`, `verify.py`, `verify_interface.cjs`, `constraints.json`, `provenance.json`, `validation.json`, and `UI_CHECKS.txt`. Hashes identify the precise Python source, JavaScript model, and coefficient table, independently of Git state.
 
@@ -79,4 +83,4 @@ Maintenance files: `interface.template.html`, `app.js`, `model.js`, `build.py`, 
 - Official documentation: https://jbferet.gitlab.io/prospect/articles/prospect.html
 - [Mathematical guide](../math.md).
 
-GPL-3.0-only, following the implementation adapted from Jean-Baptiste Féret and Florian de Boissieu. The complete LICENSE is preserved and embedded in the HTML. Interface 1.2.1, December 2, 2026.
+GPL-3.0-only, following the implementation adapted from Jean-Baptiste Féret and Florian de Boissieu. The complete LICENSE is preserved and embedded in the HTML. Interface 1.3.0, December 2, 2026.

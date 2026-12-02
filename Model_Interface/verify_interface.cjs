@@ -88,13 +88,79 @@ const keys=['N','Cab','Car','Ant','Cbrown','Cw','Cprot','Ccbc'];
  await page.selectOption('#preset','soybean');await good();assert.equal(await page.locator('#save').isDisabled(),true);assert.match(await page.locator('#compare-status').innerText(),/7 \/ 8/);
  await page.click('[aria-label="Remove Custom · Absolute 1"]');await good();assert.equal(await page.locator('#save').isDisabled(),false);await page.click('#save');await good();assert.match(await page.locator('#compare-status').innerText(),/8 \/ 8/);assert.equal(await page.locator('#save').isDisabled(),true);
  await page.click('#reset-plot');await page.selectOption('#preset','citrus');await good();assert.equal(await page.locator('#range-Car-minimum').isDisabled(),true);assert.equal(await page.locator('#range-Car-maximum').isDisabled(),true);
+ // Absorption overlays must use the exact table, not a leaf optical output.
+ await page.click('#reset-plot');await page.click('#coefficients summary');
+ await page.check('#coefficient-Cprot');await page.check('#coefficient-Cab');await good();
+ const coefficientPaths=()=>page.locator('#plot [data-coefficient]').evaluateAll(nodes=>nodes.map(n=>({key:n.dataset.coefficient,d:n.getAttribute('d')})));
+ assert.deepEqual((await coefficientPaths()).map(c=>c.key),['Cab','Cprot']);
+ assert.equal(await page.locator('#coefficients-all').evaluate(el=>el.indeterminate),true);
+ const coefficientSnapshot=await coefficientPaths();
+ await edit('input-Cprot',0.002);await good();assert.deepEqual(await coefficientPaths(),coefficientSnapshot,'Coefficients are independent of leaf contents');
+ await page.selectOption('#scale','percent');await good();assert.deepEqual(await coefficientPaths(),coefficientSnapshot,'R/T/A units do not rescale coefficients');
+ await page.click('#save');await edit('input-Cab',50);await good();
+ await page.check('#show-t');await page.check('#show-a');
+ const hover=async(wl)=>{
+   await page.locator('#plot').scrollIntoViewIfNeeded();
+   const point=await page.locator('#plot').evaluate((svg,wavelength)=>{
+     const ranges={full:[400,2500],vis:[400,700],nir:[700,1300],swir:[1300,2500]},[lo,hi]=ranges[document.getElementById('region').value];
+     const clip=svg.querySelector('#plot-clip rect'),x=Number(clip.getAttribute('x'))+(wavelength-lo)/(hi-lo)*Number(clip.getAttribute('width'));
+     const p=new DOMPoint(x,200).matrixTransform(svg.getScreenCTM());return {x:p.x,y:p.y};
+   },wl);
+   await page.mouse.move(point.x,point.y);await settle();
+   assert.equal(Number(await page.inputValue('#wavelength')),wl);
+   assert.equal(await page.locator('#plot-tooltip').isVisible(),true);
+ };
+ await hover(2100);
+ assert.equal(await page.locator('#plot-tooltip .inspect-row').count(),8,'All six scenario outputs and both coefficients have hover values');
+ const raw=await page.evaluate(()=>JSON.parse(document.getElementById('optical-data').textContent)[1700]);
+ const proteinText=await page.locator('#plot-tooltip .inspect-row').filter({hasText:'K · Proteins'}).innerText();
+ assert.ok(proteinText.includes(Number(raw[7].toPrecision(6)).toString()+' cm²/g'));
+ await page.mouse.move(0,0);assert.equal(await page.locator('#plot-tooltip').isVisible(),false);
+ await page.fill('#wavelength','550');await page.locator('#wavelength').press('Tab');
+ await page.click('#inspection summary');assert.match(await page.locator('#inspection').innerText(),/550 nm/);assert.equal(await page.locator('#inspection .inspect-row').count(),8);
+ await page.click('[aria-label="Hide coefficient Proteins"]');assert.equal(await page.locator('#coefficient-Cprot').isChecked(),false);
+ await page.check('#coefficients-all');assert.equal((await coefficientPaths()).length,7);
+ assert.equal(await page.locator('#coefficients-all').evaluate(el=>el.indeterminate),false);
+ assert.equal(await page.locator('#plot [data-coefficient]').evaluateAll(nodes=>nodes.every(n=>!n.getAttribute('stroke-dasharray')&&!n.getAttribute('d').includes('NaN'))),true);
+ await page.selectOption('#region','vis');await hover(400);await hover(550);await hover(700);
+ const fullRangePeaks=await page.evaluate(()=>{
+   const rows=JSON.parse(document.getElementById('optical-data').textContent);return Array.from({length:7},(_,i)=>Math.max(...rows.map(r=>r[i+2])));
+ });
+ const normalizedSvg=await download('export-svg','absorption-normalized.svg');
+ const normalizedResult=await page.evaluate(text=>{const doc=new DOMParser().parseFromString(text,'image/svg+xml');return {errors:doc.querySelectorAll('parsererror').length,metadata:JSON.parse(doc.querySelector('metadata').textContent),coefficients:doc.querySelectorAll('[data-coefficient]').length};},normalizedSvg);
+ assert.equal(normalizedResult.errors,0);assert.equal(normalizedResult.coefficients,7);
+ assert.deepEqual(normalizedResult.metadata.absorption_coefficients.map(c=>c.peak),fullRangePeaks,'Region changes must retain full-range normalization');
+ await page.selectOption('#coefficient-scale','original');await good();assert.match(await page.locator('#plot').textContent(),/Absorption K \(units in legend\)/);
+ await page.selectOption('#region','swir');await hover(2100);
+ const coefficientCsv=await download('export-csv','absorption.csv');
+ const coefficientRows=coefficientCsv.replace(/^\uFEFF/,'').trim().split(/\r?\n/).map(line=>line.slice(1,-1).split('","'));
+ const coefficientHeader=coefficientRows.shift();
+ const source=await page.evaluate(()=>JSON.parse(document.getElementById('optical-data').textContent));
+ assert.equal(coefficientRows.length,4202);
+ for(const [i,key] of keys.slice(1).entries()){
+   const col=coefficientHeader.findIndex(name=>name.startsWith('K_'+key+'_'));assert.ok(col>=0);
+   coefficientRows.forEach((row,j)=>assert.equal(Number(row[col]),source[j%2101][i+2]));
+ }
+ await page.uncheck('#show-r');await page.uncheck('#show-t');await page.uncheck('#show-a');await good();
+ assert.equal((await paths()).length,7,'Coefficients can be viewed without R/T/A');
+ const originalSvg=await download('export-svg','absorption-original.svg');
+ assert.match(originalSvg,/coefficient_scale[^<]*original/);
+ await page.uncheck('#coefficients-all');assert.equal((await coefficientPaths()).length,0);assert.equal(await page.locator('#show-r').isChecked(),true);
+ await page.check('#coefficients-all');await page.selectOption('#coefficient-scale','normalized');await page.selectOption('#region','full');await good();
+ await hover(2100);await page.screenshot({path:path.join(output,'absorption-hover-desktop.png'),fullPage:true});
  for(const [width,height] of [[900,1000],[390,844]]){
    await page.setViewportSize({width,height});await good();
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth),false,'No page-wide horizontal overflow');
    await page.screenshot({path:path.join(output,`citrus-${width}.png`),fullPage:true});
  }
+ // Horizontal plot scrolling on mobile must preserve wavelength hit testing.
+ await page.locator('.plot-wrap').evaluate(el=>el.scrollLeft=el.scrollWidth);
+ await hover(2100);
+ assert.equal(await page.locator('#plot-tooltip').evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth;}),true);
+ await page.screenshot({path:path.join(output,'absorption-hover-mobile.png'),fullPage:true});
+ await page.click('#reset-plot');await good();assert.equal((await coefficientPaths()).length,0);assert.equal(await page.locator('#coefficients-all').isChecked(),false);
  assert.deepEqual(errors,[]);assert.ok(requests.every(url=>url.startsWith('file:')),'No network dependency');
- const report={passed:true,browser:browser.version(),crops:Object.keys(constraints.crops),offline_file:true,checks:['exact bounds and midpoints','interval/absolute mode switching','saved pair immutability and reload','slider updates','CSV and SVG downloads','invalid input blocking','eight-spectrum capacity','fixed crop parameters','desktop/tablet/mobile layouts'],exported_rows:rows.length,page_errors:errors,output};
+ const report={passed:true,browser:browser.version(),crops:Object.keys(constraints.crops),offline_file:true,checks:['exact bounds and midpoints','interval/absolute mode switching','saved pair immutability and reload','slider updates','CSV and SVG downloads','invalid input blocking','eight-spectrum capacity','fixed crop parameters','desktop/tablet/mobile layouts','individual/all absorption overlays and removal','raw coefficient CSV equality at all wavelengths','full-range normalization and original units','hover and keyboard inspection for live/saved spectra and coefficients','coefficient-only view and reset','mobile scrolled-plot hover'],exported_rows:rows.length,page_errors:errors,output};
  fs.writeFileSync(path.join(output,'ui-results.json'),JSON.stringify(report,null,2)+'\n');console.log(JSON.stringify(report,null,2));
  }finally{await browser.close();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

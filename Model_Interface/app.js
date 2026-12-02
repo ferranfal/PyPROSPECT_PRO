@@ -16,7 +16,14 @@
      throw new Error('Invalid crop constraint: '+def.key);
    def.min=Math.min(def.min,bound.lower);def.max=Math.max(def.max,bound.upper);
  }
- const model=ProspectModel.create(JSON.parse($('optical-data').textContent));
+ const opticalData=JSON.parse($('optical-data').textContent),model=ProspectModel.create(opticalData);
+ const coefficientUnits=['cm²/µg','cm²/µg','cm²/µg','a.u.⁻¹','cm⁻¹','cm²/g','cm²/g'];
+ const coefficientColors=['#478c24','#ca5d00','#ab367b','#75513c','#2077b4','#793ec4','#515b68'];
+ const coefficients=defs.slice(1).map((d,i)=>{
+   const column=['SAC_CHL','SAC_CAR','SAC_ANT','SAC_BROWN','SAC_EWT','SAC_PROT','SAC_CBC'][i],index=meta.coefficient_columns.indexOf(column);
+   const values=opticalData.map(row=>row[index]);
+   return {key:d.key,column,name:d.key==='Cw'?'Water':d.name,unit:coefficientUnits[i],color:coefficientColors[i],values,peak:Math.max(...values)};
+ });
  const ranges={full:[400,2500],vis:[400,700],nir:[700,1300],swir:[1300,2500]};
  const outputs=[['reflectance','r','#087e66','Reflectance'],['transmittance','t','#3c6eb7','Transmittance'],['absorptance','a','#b86a21','Absorptance']];
  const colors=['#436bc0','#cc6634','#9560b4','#bc4475','#547b27','#9c7734','#26878f','#606775'];
@@ -114,25 +121,53 @@
    draft.mode=mode;populatePresets(draft.crop);renderControls();calculate();
  }));
  function selected(){return outputs.filter(o=>$('show-'+o[1]).checked);}
+ const selectedCoefficients=()=>coefficients.filter(c=>$('coefficient-'+c.key).checked);
+ const coefficientNumber=value=>value===0?'0':Number(value.toPrecision(6)).toString();
+ const plotBounds=()=>({L:72,R:selectedCoefficients().length?886:976,T:46,B:360});
+ const normalizedCoefficients=()=>$('coefficient-scale').value==='normalized';
+ function coefficientControls(){
+   const chosen=selectedCoefficients();
+   $('coefficients-all').checked=chosen.length===coefficients.length;
+   $('coefficients-all').indeterminate=chosen.length>0&&chosen.length<coefficients.length;
+   $('coefficient-count').textContent=chosen.length?chosen.length+' selected':'';
+   $('coefficient-note').textContent=normalizedCoefficients()?'Right axis: K / its maximum over 400–2500 nm. Hover shows the original K and its unit.':'Right axis: original K. Units differ; compare magnitudes only for coefficients with the same unit.';
+   if(!chosen.length&&!selected().length)$('show-r').checked=true;
+   render();
+ }
+ coefficients.forEach(c=>{
+   const label=document.createElement('label');
+   label.innerHTML=`<input type="checkbox" id="coefficient-${c.key}"><span class="coefficient-swatch" style="background:${c.color}"></span><span>${esc(c.name)}<small>${esc(c.unit)}</small></span>`;
+   label.querySelector('input').addEventListener('change',coefficientControls);
+   $('coefficient-options').append(label);
+ });
+ $('coefficients-all').addEventListener('change',e=>{coefficients.forEach(c=>$('coefficient-'+c.key).checked=e.target.checked);coefficientControls();});
+ $('coefficient-scale').addEventListener('change',coefficientControls);
  function render(){drawPlot();readout();legend();}
  function drawPlot(){
+   $('plot-tooltip').hidden=true;
    const [low,high]=ranges[$('region').value], percent=$('scale').value==='percent';
-   const L=72,R=976,T=46,B=360, x=wl=>L+(wl-low)/(high-low)*(R-L), y=v=>B-v*(B-T);
-   let svg='<title>Simulated PROSPECT-PRO spectra</title><desc>Curves calculated from eight leaf parameters. Horizontal axis: wavelength in nm. Vertical axis: optical fraction or percentage.</desc><defs><clipPath id="plot-clip"><rect x="72" y="46" width="904" height="314"/></clipPath></defs><rect width="1000" height="435" fill="white"/>';
+   const {L,R,T,B}=plotBounds(), x=wl=>L+(wl-low)/(high-low)*(R-L), y=v=>B-v*(B-T);
+   const chosen=selectedCoefficients(),normalized=normalizedCoefficients(),coefficientMax=normalized?1:Math.max(...chosen.map(c=>c.peak),1e-12);
+   let svg=`<title>PROSPECT-PRO spectra and absorption coefficients</title><desc>Horizontal axis: wavelength in nm. Left axis: optical fraction or percentage. Selected absorption coefficients use the separate right axis.</desc><defs><clipPath id="plot-clip"><rect x="${L}" y="${T}" width="${R-L}" height="${B-T}"/></clipPath></defs><rect width="1000" height="435" fill="white"/>`;
    const regions=[[400,700,'Visible','#f1f7f0'],[700,1300,'NIR','#f2f6fa'],[1300,2500,'SWIR','#f8f5f0']];
    regions.forEach(([a,b,label,color])=>{
      a=Math.max(a,low);b=Math.min(b,high);if(a>=b)return;
      svg+=`<rect x="${x(a)}" y="${T}" width="${x(b)-x(a)}" height="${B-T}" fill="${color}"/><text x="${(x(a)+x(b))/2}" y="31" text-anchor="middle" font-size="14" fill="#64766c" letter-spacing="1.5">${label}</text>`;
    });
    for(let i=0;i<=5;i++) {const v=i/5;svg+=`<line x1="${L}" x2="${R}" y1="${y(v)}" y2="${y(v)}" stroke="#dce5df" stroke-width="1"/><text x="${L-14}" y="${y(v)+5}" text-anchor="end" font-size="14" fill="#52685f">${percent?Math.round(v*100):fmt(v,1)}</text>`;}
+   if(chosen.length){
+     for(let i=0;i<=5;i++){const v=i/5;svg+=`<text x="${R+12}" y="${y(v)+5}" font-size="13" fill="#52685f">${normalized?fmt(v,1):Number((v*coefficientMax).toPrecision(3))}</text>`;}
+     svg+=`<text x="982" y="203" transform="rotate(-90 982 203)" text-anchor="middle" font-size="14" fill="#52685f">${normalized?'Absorption K / peak (0–1)':'Absorption K (units in legend)'}</text>`;
+   }
    const tickStep=$('region').value==='full'?300:$('region').value==='vis'?50:$('region').value==='nir'?100:200;
    const ticks=[low]; for(let wl=low+tickStep;wl<high;wl+=tickStep)ticks.push(wl);if(high-ticks.at(-1)>tickStep*.6)ticks.push(high);
    ticks.forEach(wl=>{svg+=`<line x1="${x(wl)}" x2="${x(wl)}" y1="${B}" y2="${B+5}" stroke="#95a99d"/><text x="${x(wl)}" y="${B+26}" text-anchor="middle" font-size="14" fill="#52685f">${wl}</text>`;});
    svg+=`<text x="22" y="200" transform="rotate(-90 22 200)" text-anchor="middle" font-size="14" fill="#52685f">${percent?'Optical fraction (%)':'Optical fraction (0–1)'}</text><text x="524" y="418" text-anchor="middle" font-size="14" fill="#52685f">Wavelength (nm)</text>`;
-   function path(s,key){let d='';for(let i=low-400;i<=high-400;i++){d+=(i===low-400?'M':'L')+x(i+400).toFixed(2)+','+y(s[key][i]).toFixed(3);}return d;}
+   function path(values,divisor=1){let d='';for(let i=low-400;i<=high-400;i++){d+=(i===low-400?'M':'L')+x(i+400).toFixed(2)+','+y(values[i]/divisor).toFixed(3);}return d;}
    svg+='<g clip-path="url(#plot-clip)">';
-   saved.flatMap(s=>s.curves).forEach(scenario=>selected().forEach(([key])=>{svg+=`<path d="${path(scenario.spectrum,key)}" fill="none" stroke="${scenario.color}" stroke-width="2" stroke-opacity=".9" stroke-dasharray="${lineStyles[key]}"/>`;}));
-   live.forEach(scenario=>selected().forEach(([key])=>{svg+=`<path d="${path(scenario.spectrum,key)}" fill="none" stroke="${scenario.color}" stroke-width="2.8" stroke-dasharray="${lineStyles[key]}" stroke-linejoin="round"/>`;}));
+   saved.flatMap(s=>s.curves).forEach(scenario=>selected().forEach(([key])=>{svg+=`<path d="${path(scenario.spectrum[key])}" fill="none" stroke="${scenario.color}" stroke-width="2" stroke-opacity=".9" stroke-dasharray="${lineStyles[key]}"/>`;}));
+   live.forEach(scenario=>selected().forEach(([key])=>{svg+=`<path d="${path(scenario.spectrum[key])}" fill="none" stroke="${scenario.color}" stroke-width="2.8" stroke-dasharray="${lineStyles[key]}" stroke-linejoin="round"/>`;}));
+   chosen.forEach(c=>{svg+=`<path data-coefficient="${c.key}" d="${path(c.values,normalized?c.peak:coefficientMax)}" fill="none" stroke="${c.color}" stroke-width="2" stroke-linejoin="round"/>`;});
    svg+='<line id="cursor" x1="0" x2="0" y1="46" y2="360" stroke="#4c6357" stroke-dasharray="3 5" stroke-width="1"/></g>';
    $('plot').innerHTML=svg;
  }
@@ -147,14 +182,32 @@
      const first=saved[0]?.curves[0];
      $('delta-'+short).textContent=live.length===1&&first?`Δ ${fmt((live[0].spectrum[key][index]-first.spectrum[key][index])*(percent?100:1),percent?2:4)} ${percent?'pp':'fraction'} vs. ${first.name}`:'';
    });
-   const [low,high]=ranges[$('region').value],pos=72+(wl-low)/(high-low)*904;
+   const [low,high]=ranges[$('region').value],{L,R}=plotBounds(),pos=L+(wl-low)/(high-low)*(R-L);
    const cursor=$('cursor');if(cursor){cursor.setAttribute('x1',pos);cursor.setAttribute('x2',pos);cursor.style.display=wl<low||wl>high?'none':'';}
+   const row=(color,name,val)=>`<div class="inspect-row"><span class="coefficient-swatch" style="background:${color}"></span><span>${esc(name)}</span><strong>${esc(val)}</strong></div>`;
+   let rows='';
+   allCurves().forEach(s=>selected().forEach(([key,,,name])=>{rows+=row(s.color,s.name+' · '+name,value(s)(key));}));
+   selectedCoefficients().forEach(c=>{rows+=row(c.color,'K · '+c.name,coefficientNumber(c.values[index])+' '+c.unit+(normalizedCoefficients()?' · '+coefficientNumber(c.values[index]/c.peak)+' of peak':''));});
+   $('inspection').innerHTML=`<summary>Values at ${wl} nm · all visible curves</summary><div class="inspection-values">${rows||'Select a curve to inspect its values.'}</div>`;
+   $('plot-tooltip').innerHTML=`<b>${wl} nm${valid?'':' · Last valid simulation'}</b>${rows}`;
  }
  function setWavelength(value){const wl=Math.max(400,Math.min(2500,Math.round(value)));if(!Number.isFinite(wl))return;$('wavelength').value=wl;$('wavelength-range').value=wl;readout();}
  $('wavelength').addEventListener('change',e=>{if(!Number.isFinite(e.target.valueAsNumber))e.target.value=$('wavelength-range').value;setWavelength(Number(e.target.value));});
  $('wavelength-range').addEventListener('input',e=>setWavelength(Number(e.target.value)));
- $('plot').addEventListener('click',e=>{const rect=$('plot').getBoundingClientRect(),px=(e.clientX-rect.left)/rect.width*1000;if(px<72||px>976)return;const [low,high]=ranges[$('region').value];setWavelength(low+(px-72)/904*(high-low));});
- ['show-r','show-t','show-a'].forEach(id=>$(id).addEventListener('change',()=>{if(!selected().length){$(id).checked=true;toast('Keep at least one output visible.');}render();}));
+ function inspectPointer(e){
+   const svg=$('plot'),point=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse()),{L,R,T,B}=plotBounds(),tooltip=$('plot-tooltip');
+   if(point.x<L-.01||point.x>R+.01||point.y<T||point.y>B){tooltip.hidden=true;return;}
+   const [low,high]=ranges[$('region').value];setWavelength(low+(point.x-L)/(R-L)*(high-low));
+   tooltip.hidden=false;
+   const box=tooltip.getBoundingClientRect(),left=e.clientX+18+box.width>window.innerWidth?e.clientX-box.width-18:e.clientX+18;
+   tooltip.style.left=Math.max(8,Math.min(left,window.innerWidth-box.width-8))+'px';
+   tooltip.style.top=Math.max(8,Math.min(e.clientY+18,window.innerHeight-box.height-8))+'px';
+ }
+ $('plot').addEventListener('pointermove',inspectPointer);
+ $('plot').addEventListener('click',inspectPointer);
+ $('plot').addEventListener('pointerleave',()=>$('plot-tooltip').hidden=true);
+ window.addEventListener('scroll',()=>$('plot-tooltip').hidden=true,true);
+ ['show-r','show-t','show-a'].forEach(id=>$(id).addEventListener('change',()=>{if(!selected().length&&!selectedCoefficients().length){$(id).checked=true;toast('Keep at least one output or absorption coefficient visible.');}render();}));
  ['region','scale'].forEach(id=>$(id).addEventListener('change',render));
  function legend(){
    $('curve-legend').replaceChildren();
@@ -166,6 +219,13 @@
      s.curves.forEach(c=>{chip.append(swatch(c.color));if(s.curves.length===2){const endpoint=document.createElement('span');endpoint.className='endpoint-label';endpoint.textContent=c.endpoint==='minimum'?'min':'max';chip.append(endpoint);}});
      const edit=document.createElement('button');edit.className='edit-scenario';edit.textContent='Edit';edit.setAttribute('aria-label','Edit '+s.name);edit.onclick=()=>applyDraft(s.draft,'saved-'+s.id);
      const remove=document.createElement('button');remove.textContent='×';remove.title='Remove '+s.name;remove.setAttribute('aria-label','Remove '+s.name);remove.onclick=()=>{saved=saved.filter(item=>item.id!==s.id);populatePresets();render();};chip.append(edit,remove);$('curve-legend').append(chip);
+   });
+   selectedCoefficients().forEach(c=>{
+     const chip=document.createElement('div');chip.className='curve-chip';
+     const label=document.createElement('span');label.textContent='K · '+c.name;
+     const unit=document.createElement('small');unit.textContent=c.unit;
+     const remove=document.createElement('button');remove.textContent='×';remove.setAttribute('aria-label','Hide coefficient '+c.name);remove.onclick=()=>{$('coefficient-'+c.key).checked=false;coefficientControls();};
+     chip.append(swatch(c.color),label,unit,remove);$('curve-legend').append(chip);
    });
    const count=savedCount(),needed=endpoints().length;
    $('save').textContent=needed===2?'Save spectra':'Save spectrum';
@@ -181,26 +241,32 @@
    toast(name+' saved. Its curves remain fixed while you edit.');
  };
  $('reset').onclick=()=>{applyDraft(newDraft(draft.crop,draft.mode));toast('Preset traits restored. Saved spectra are retained.');};
- $('reset-plot').onclick=()=>{saved=[];nextId=1;$('region').value='full';applyDraft(newDraft('custom'));toast('Plot reset. You can start a new comparison.');};
+ $('reset-plot').onclick=()=>{saved=[];nextId=1;$('region').value='full';coefficients.forEach(c=>$('coefficient-'+c.key).checked=false);coefficientControls();applyDraft(newDraft('custom'));toast('Plot reset. You can start a new comparison.');};
  function download(content,mime,name){const blob=new Blob([content],{type:mime}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);}
  function date(){return new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);}
  const csvCell=v=>'"'+String(v).replace(/"/g,'""')+'"';
  $('export-csv').onclick=()=>{
    calculate();if(!valid)return;
-   const header=['scenario','wavelength_nm','reflectance_fraction','transmittance_fraction','absorptance_fraction',...defs.map(d=>d.key+'_'+meta.units[d.key]),'alpha_deg','model','coefficient_sha256','crop','mode','endpoint','constraints_version','constraints_sha256'];
+   const chosen=selectedCoefficients();
+   const header=['scenario','wavelength_nm','reflectance_fraction','transmittance_fraction','absorptance_fraction',...defs.map(d=>d.key+'_'+meta.units[d.key]),'alpha_deg','model','coefficient_sha256','crop','mode','endpoint','constraints_version','constraints_sha256',...chosen.map(c=>'K_'+c.key+'_'+c.unit)];
    const lines=[header.map(csvCell).join(',')];
-   allCurves().forEach(s=>s.spectrum.wavelength_nm.forEach((wl,i)=>lines.push([s.name,wl,...outputs.map(([key])=>s.spectrum[key][i]),...defs.map(d=>s.parameters[d.key]),40,'PROSPECT-PRO',meta.coefficient_sha256,s.crop,s.mode,s.endpoint,meta.constraints_version,meta.constraints_sha256].map(csvCell).join(','))));
+   allCurves().forEach(s=>s.spectrum.wavelength_nm.forEach((wl,i)=>lines.push([s.name,wl,...outputs.map(([key])=>s.spectrum[key][i]),...defs.map(d=>s.parameters[d.key]),40,'PROSPECT-PRO',meta.coefficient_sha256,s.crop,s.mode,s.endpoint,meta.constraints_version,meta.constraints_sha256,...chosen.map(c=>c.values[i])].map(csvCell).join(','))));
    download('\ufeff'+lines.join('\r\n'),'text/csv;charset=utf-8','prospect-pro_'+date()+'.csv');toast('CSV exported: all wavelengths and all three outputs, as fractions.');
  };
  $('export-svg').onclick=()=>{
    calculate();if(!valid)return;
-   const items=allCurves(),base=$('plot').innerHTML;
-   const extra=110+items.length*82,height=435+extra;
+   const items=selected().length?allCurves():[],chosen=selectedCoefficients(),base=$('plot').innerHTML;
+   const extra=110+items.length*82+(chosen.length?36+chosen.length*25:0),height=435+extra;
    let labels=`<line x1="72" x2="976" y1="441" y2="441" stroke="#dbe5e1"/><text x="72" y="468" fill="#172f2e" font-size="17" font-weight="bold">PROSPECT-PRO · Simulated spectra</text>`;
    let lx=72;selected().forEach(([key,,,name])=>{labels+=`<line x1="${lx}" x2="${lx+22}" y1="491" y2="491" stroke="#506a60" stroke-width="2" stroke-dasharray="${lineStyles[key]}"/><text x="${lx+30}" y="496" font-size="14" fill="#172f2e">${name}</text>`;lx+=240;});
    items.forEach((s,i)=>{const yy=525+i*82;labels+=`<line x1="72" x2="102" y1="${yy-5}" y2="${yy-5}" stroke="${s.color||'#087e66'}" stroke-width="3"/><text x="112" y="${yy}" font-size="14" fill="#172f2e">${esc(s.name)}</text>`;[defs.slice(0,4),defs.slice(4)].forEach((group,line)=>{labels+=`<text x="72" y="${yy+21+line*20}" font-size="13" fill="#536a69">${esc(group.map(d=>d.key+'='+s.parameters[d.key]+' '+d.unit).join(' · '))}</text>`;});});
+   if(chosen.length){
+     const top=525+items.length*82;
+     labels+=`<text x="72" y="${top}" font-size="13" fill="#536a69">${esc($('coefficient-note').textContent)}</text>`;
+     chosen.forEach((c,i)=>{const yy=top+26+i*25;labels+=`<line x1="72" x2="102" y1="${yy-4}" y2="${yy-4}" stroke="${c.color}" stroke-width="2"/><text x="112" y="${yy}" font-size="13" fill="#172f2e">${esc('K · '+c.name+' · '+c.unit+' · peak = '+coefficientNumber(c.peak))}</text>`;});
+   }
    labels+=`<text x="72" y="${height-14}" font-size="12" fill="#536a69">α = 40° · 1 nm step · Leaf simulation · ${esc(meta.created)} · Coefficients: ${meta.coefficient_sha256.slice(0,16)}…</text>`;
-   const exported=`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${height}" viewBox="0 0 1000 ${height}" font-family="Arial,sans-serif"><metadata>${esc(JSON.stringify({provenance:meta,scenarios:items.map(s=>({name:s.name,crop:s.crop,mode:s.mode,endpoint:s.endpoint,parameters:s.parameters}))}))}</metadata><rect width="1000" height="${height}" fill="white"/>${base}${labels}</svg>`;
+   const exported=`<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="${height}" viewBox="0 0 1000 ${height}" font-family="Arial,sans-serif"><metadata>${esc(JSON.stringify({provenance:meta,scenarios:items.map(s=>({name:s.name,crop:s.crop,mode:s.mode,endpoint:s.endpoint,parameters:s.parameters})),absorption_coefficients:chosen.map(c=>({key:c.key,column:c.column,unit:c.unit,peak:c.peak})),coefficient_scale:$('coefficient-scale').value}))}</metadata><rect width="1000" height="${height}" fill="white"/>${base}${labels}</svg>`;
    download(exported,'image/svg+xml;charset=utf-8','prospect-pro_plot_'+date()+'.svg');
  };
  $('provenance').textContent=`Interface ${meta.interface_version} · ${meta.created}\nCoefficients SHA-256: ${meta.coefficient_sha256}\nPython SHA-256: ${meta.python_reference_sha256}\nCrop constraints: ${meta.constraints_version}\nConstraints SHA-256: ${meta.constraints_sha256}`;

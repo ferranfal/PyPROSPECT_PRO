@@ -1,5 +1,5 @@
 PROSPECT-PRO spectral explorer — interface checks
-Release: 1.2.1, 2026-12-02
+Release: 1.3.0, 2026-12-02
 
 Reproduced with verify_interface.cjs in Chrome 147.0.7727.55 on Linux.
 Opened the generated index.html through file:// with networking disabled.
@@ -25,6 +25,19 @@ Checked:
 - Reset traits keeps comparisons. Reset plot clears them, restores custom
   absolute values and the full spectral region, preserving output/scale settings.
 - R/T/A visibility, SWIR and fraction units remain functional.
+- Absorption coefficients below Leaf traits: individual selection, All,
+  partial-selection indicator, legend removal and selection reset.
+- Seven continuous coefficient curves use a separate right axis. R/T/A can
+  all be hidden while coefficients remain visible. Clearing the last visible
+  coefficient restores reflectance if all outputs were hidden.
+- Coefficients stay unchanged when leaf contents or R/T/A plot units change.
+  Normalization uses each constituent's full-range peak, including in VIS/SWIR.
+  Original coefficient units and normalized values remain identified.
+- Hover reads live and saved R/T/A curves plus selected coefficients, including
+  the visible-region endpoints. Numeric wavelength entry updates the same
+  complete readout below the plot. Leaving the plot hides the tooltip.
+- Mobile hover maps wavelengths correctly after horizontal plot scrolling;
+  the tooltip stays inside the viewport.
 - Desktop 1440 px, tablet 900 px and mobile 390 px: no page-wide horizontal
   overflow. The plot retains its existing internal horizontal scroll on mobile.
   Desktop interval/comparison and mobile screenshots were visually inspected.
@@ -35,6 +48,11 @@ Native browser downloads checked:
   Exact input values, crop, mode, endpoint and constraint version/checksum persist.
 - SVG: valid XML, three plotted paths, matching three-scenario metadata,
   names, input values, crop/mode/endpoint and provenance.
+- Coefficient CSV: all seven original columns equal the embedded optical
+  table exactly at every wavelength for both exported scenarios (4202 rows).
+- Coefficient SVG: seven paths, full-range peaks, original units and scale
+  metadata; both normalized overlays and an original-coefficient-only view.
+- Desktop and mobile coefficient/hover screenshots were visually inspected.
 
 Numerical checks in verify.py:
 - 152 cases, including 15 imported crop corner/midpoint cases.
